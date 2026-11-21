@@ -1,6 +1,7 @@
 # Hearth on the Sony BRAVIA: real-TV trial plan
 
-**Status: not started. Nothing here has been run on the TV.** Every step that touches the TV waits for an explicit
+**Status: step 2 done (2026-11-21, Hearth 2.0 installed; Home still the stock launcher). Step 1 skipped for
+now (read-only, needed before step 5). Nothing else has been run on the TV.** Every step that touches the TV waits for an explicit
 go-ahead in chat, one step at a time. Each step lists what it does, what to check, and how to undo it.
 
 TV: Sony BRAVIA 4K GB ATV3, Android TV 9 (API 28), 32-bit ARM, `192.168.50.15:5555`.
