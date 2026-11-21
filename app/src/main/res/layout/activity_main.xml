@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:clipChildren="false">
 
     <!-- Top shelf: the focused app's banner, tiny-bitmap blurred, cross-faded between two layers. -->
     <FrameLayout
@@ -40,24 +41,78 @@
         android:fadingEdgeLength="40dp"
         android:overScrollMode="never"
         android:requiresFadingEdge="vertical"
-        android:paddingStart="@dimen/safe_h"
+        android:paddingStart="@dimen/content_start"
         android:paddingTop="@dimen/safe_v"
         android:paddingEnd="@dimen/safe_h"
         android:paddingBottom="@dimen/safe_v"
         android:scrollbars="none" />
 
-    <TextClock
-        android:id="@+id/clock"
+    <!-- Top-right: clock, then the settings icon. Fades out with the shelf when the grid scrolls. -->
+    <LinearLayout
+        android:id="@+id/corner"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|end"
         android:layout_marginTop="@dimen/safe_v"
         android:layout_marginEnd="@dimen/safe_h"
-        android:fontFamily="sans-serif-medium"
-        android:shadowColor="#80000000"
-        android:shadowRadius="6"
-        android:textColor="@color/text"
-        android:textSize="24sp" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextClock
+            android:id="@+id/clock"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:shadowColor="#80000000"
+            android:shadowRadius="6"
+            android:textColor="@color/text"
+            android:textSize="24sp" />
+
+        <ImageView
+            android:id="@+id/gear"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="14dp"
+            android:background="@drawable/gear_bg"
+            android:contentDescription="@string/settings_tile"
+            android:focusable="true"
+            android:padding="9dp"
+            android:src="@drawable/ic_settings"
+            android:tint="@color/menu_item_text" />
+    </LinearLayout>
+
+    <!-- Inputs: a column of labelled cards left of the apps, top-aligned with the top row. -->
+    <LinearLayout
+        android:id="@+id/rail"
+        android:layout_width="@dimen/rail_width"
+        android:layout_height="match_parent"
+        android:layout_gravity="start"
+        android:layout_marginStart="@dimen/safe_h"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="vertical"
+        android:paddingTop="@dimen/rail_top"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="6dp"
+            android:fontFamily="sans-serif-medium"
+            android:text="@string/inputs_heading"
+            android:textAllCaps="true"
+            android:textColor="@color/text_dim"
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:id="@+id/railList"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:orientation="vertical" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/hint"

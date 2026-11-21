@@ -6,7 +6,7 @@ Dad switches the BRAVIA to HDMI (the Switch) all the time, and with the stock la
 
 ## What Changes
 
-- **Inputs rail** on the left edge: one entry per visible HDMI input, with the TV's own name for it (e.g. "Switch") and a CEC device name when known. A lit dot means something is connected; a hollow ring means nothing is. Collapsed, it's a column of small icons. When focused it expands over the grid with labels. Selecting an input asks Sony's TV app to show it (the same path as the remote's Input button). Home brings you back.
+- **Inputs column** on the left: one labelled card per visible HDMI input, with the TV's own name for it (e.g. "Switch") and a CEC device name under it when known. A filled dot means something is connected; a hollow ring means nothing is. The cards sit under an "Inputs" heading, beside the top row. The apps move right to make room (tiles about 15% smaller, still 5 per row), and use the full width when there are no inputs. Selecting an input asks Sony's TV app to show it (the same path as the remote's Input button). Home brings you back. (Changed during implementation at the user's request: originally icons that expanded on focus.)
 - **Settings icon** (gear) in the top-right corner, right of the clock, reached with Up from the top row. **BREAKING** (UI): the "Hearth settings" tile at the end of the grid is removed.
 - **Live TV check** on the settings page: lists the TV's tuner inputs and how many channels Hearth can read, with a few examples. Read-only; nothing is played or saved.
 - **New permission** `com.android.providers.tv.permission.READ_EPG_DATA` (install-time on this TV, no prompt, local only) for that check. The `./gradlew check` guard allows exactly this one.

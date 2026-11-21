@@ -17,6 +17,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.recyclerview.widget.RecyclerView
 import com.ST.Hearth.apps.AppSource
+import com.ST.Hearth.inputs.InputSource
 import com.ST.Hearth.model.AppEntry
 import com.ST.Hearth.model.Arranged
 import com.ST.Hearth.model.Direction
@@ -30,6 +31,7 @@ import com.ST.Hearth.model.Slot
 import com.ST.Hearth.ui.BannerLoader
 import com.ST.Hearth.ui.HomeAdapter
 import com.ST.Hearth.ui.HomeLayoutManager
+import com.ST.Hearth.ui.InputRail
 import com.ST.Hearth.ui.Item
 
 class MainActivity : Activity() {
@@ -41,7 +43,10 @@ class MainActivity : Activity() {
     private lateinit var layoutManager: HomeLayoutManager
     private lateinit var list: RecyclerView
     private lateinit var shelf: View
-    private lateinit var clock: View
+    private lateinit var corner: View
+    private lateinit var gear: View
+    private lateinit var rail: InputRail
+    private lateinit var inputs: InputSource
     private lateinit var backdrops: Array<ImageView>
     private lateinit var menu: View
     private lateinit var hint: TextView
@@ -51,9 +56,13 @@ class MainActivity : Activity() {
 
     private var installed: List<AppEntry> = emptyList()
     private var arranged = Arranged(emptyList(), emptyList(), emptyList())
-    private var policy = FocusPolicy(0, 1)
+    private var policy = FocusPolicy(0, 0)
 
-    /** What should have focus, by identity (package, or null for Settings) so it survives reorders. */
+    /** Tile focused before the viewer went to the rail or the gear, and the rail entry used last. */
+    private var lastContent: Slot? = null
+    private var lastRail = 0
+
+    /** What should have focus, by identity (package, rail entry or gear) so it survives reorders. */
     private var focusKey: FocusKey = FocusKey.First
     private var movingPkg: String? = null
     private var pendingFocus: Slot? = null
@@ -81,13 +90,30 @@ class MainActivity : Activity() {
 
         val res = resources
         val shelfHeight = res.getDimensionPixelSize(R.dimen.shelf_height)
+        // Banners are decoded for the widest layout (no inputs column), so they stay sharp in both.
         val contentWidth = res.displayMetrics.widthPixels - 2 * res.getDimensionPixelSize(R.dimen.safe_h)
         val tileW = contentWidth / COLUMNS - 2 * res.getDimensionPixelSize(R.dimen.tile_gap)
         loader = BannerLoader(this, tileW, tileW * 9 / 16, (40 * res.displayMetrics.density).toInt())
 
         list = findViewById(R.id.list)
         shelf = findViewById(R.id.shelf)
-        clock = findViewById(R.id.clock)
+        corner = findViewById(R.id.corner)
+        gear = findViewById(R.id.gear)
+        gear.setOnFocusChangeListener { _, has -> if (has) focusKey = FocusKey.Gear }
+        rail = InputRail(
+            findViewById(R.id.rail),
+            onFocused = { i ->
+                lastRail = i
+                focusKey = FocusKey.Rail(i)
+            },
+        )
+        inputs = InputSource(this) { found ->
+            rail.submit(found)
+            // The inputs column only takes room when there are inputs; otherwise the grid uses the full width.
+            val start = res.getDimensionPixelSize(if (found.isEmpty()) R.dimen.safe_h else R.dimen.content_start)
+            if (list.paddingStart != start) list.setPaddingRelative(start, list.paddingTop, list.paddingEnd, list.paddingBottom)
+            rebuildPolicy()
+        }
         backdrops = arrayOf(findViewById(R.id.backdropA), findViewById(R.id.backdropB))
         menu = findViewById(R.id.menu)
         hint = findViewById(R.id.hint)
@@ -108,6 +134,16 @@ class MainActivity : Activity() {
         menu.setOnClickListener { closeMenu() }
 
         watcher = source.watch { reload(queryApps = true) }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        inputs.start()
+    }
+
+    override fun onStop() {
+        inputs.stop()
+        super.onStop()
     }
 
     override fun onResume() {
@@ -154,12 +190,16 @@ class MainActivity : Activity() {
         arranged = HomeLayout.arrange(installed, saved)
         // Freeze the first-run (or just-reset) layout, so apps installed later go to the end of the grid.
         if (!saved.initialized && installed.isNotEmpty()) store.save(HomeLayout.snapshot(arranged))
-        policy = FocusPolicy(arranged.top.size, arranged.grid.size + 1, COLUMNS)
+        rebuildPolicy()
         if (movingPkg != null && HomeLayout.sectionOf(arranged, movingPkg!!) == null) endMove()
         if (menuPkg != null && HomeLayout.sectionOf(arranged, menuPkg!!) == null) closeMenu()
         adapter.movingPkg = movingPkg
         adapter.submit(arranged)
         if (!menu.isShown) focus(slotFor(focusKey))
+    }
+
+    private fun rebuildPolicy() {
+        policy = FocusPolicy(arranged.top.size, arranged.grid.size, rail.size, COLUMNS)
     }
 
     private fun apply(layout: SavedLayout) {
@@ -169,7 +209,8 @@ class MainActivity : Activity() {
 
     private fun slotFor(key: FocusKey): Slot = when (key) {
         FocusKey.First -> policy.first()
-        FocusKey.Settings -> Slot(Section.GRID, arranged.grid.size)
+        FocusKey.Gear -> Slot(Section.GEAR, 0)
+        is FocusKey.Rail -> policy.clamp(Slot(Section.RAIL, key.index))
         is FocusKey.App -> {
             val t = arranged.top.indexOfFirst { it.pkg == key.pkg }
             val g = arranged.grid.indexOfFirst { it.pkg == key.pkg }
@@ -191,24 +232,29 @@ class MainActivity : Activity() {
 
     private fun onItemFocused(item: Item, view: View) {
         focusKey = when (item) {
-            is Item.App -> FocusKey.App(item.app.pkg, item.slot)
-            is Item.Settings -> FocusKey.Settings
+            is Item.App -> FocusKey.App(item.app.pkg, item.slot).also { lastContent = item.slot }
             else -> focusKey
         }
         showBackdrop(item)
     }
 
     private fun focusedSlot(): Slot? {
+        if (gear.isFocused) return Slot(Section.GEAR, 0)
+        rail.focusedIndex().takeIf { it >= 0 }?.let { return Slot(Section.RAIL, it) }
         val child = list.focusedChild ?: return null
         val pos = list.getChildAdapterPosition(child)
         return when (val item = adapter.items.getOrNull(pos)) {
             is Item.App -> item.slot
-            is Item.Settings -> item.slot
             else -> null
         }
     }
 
     private fun focus(slot: Slot) {
+        when (slot.section) {
+            Section.GEAR -> { pendingFocus = null; gear.requestFocus(); return }
+            Section.RAIL -> { pendingFocus = null; rail.focus(slot.index); return }
+            else -> Unit
+        }
         val pos = adapter.positionOf(slot)
         if (pos < 0) return
         val holder = if (list.hasPendingAdapterUpdates()) null else list.findViewHolderForAdapterPosition(pos)
@@ -275,7 +321,7 @@ class MainActivity : Activity() {
             return true
         }
         val from = focusedSlot() ?: run { focus(slotFor(focusKey)); return true }
-        val to = policy.next(from, dir)
+        val to = policy.next(from, dir, lastContent, lastRail)
         if (to != from) focus(to)
         return true
     }
@@ -311,6 +357,18 @@ class MainActivity : Activity() {
     }
 
     private fun activateFocused() {
+        if (gear.isFocused) {
+            settingsOpen = true
+            startActivity(Intent(this, SettingsActivity::class.java))
+            return
+        }
+        rail.input(rail.focusedIndex())?.let { input ->
+            if (!inputs.switchTo(input)) {
+                val msg = if (input.fake) R.string.input_fake else R.string.input_failed
+                Toast.makeText(this, getString(msg, input.name), Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
         val child = list.focusedChild ?: return
         when (val item = adapter.items.getOrNull(list.getChildAdapterPosition(child))) {
             is Item.App -> {
@@ -319,10 +377,6 @@ class MainActivity : Activity() {
                     Toast.makeText(this, getString(R.string.launch_failed, item.app.label), Toast.LENGTH_SHORT).show()
                     reload(queryApps = true)
                 }
-            }
-            is Item.Settings -> {
-                settingsOpen = true
-                startActivity(Intent(this, SettingsActivity::class.java))
             }
             else -> Unit
         }
@@ -425,8 +479,8 @@ class MainActivity : Activity() {
         val progress = if (first == null) 1f else ((list.paddingTop - first.top).toFloat() / shelfHeight).coerceIn(0f, 1f)
         shelf.alpha = 1f - 0.75f * progress
         shelf.translationY = -progress * shelfHeight * 0.4f
-        // The clock belongs to the shelf: it fades out before grid rows can scroll under it.
-        clock.alpha = (1f - 2.5f * progress).coerceAtLeast(0f)
+        // Clock and gear belong to the shelf: they fade out before grid rows can scroll under them.
+        corner.alpha = (1f - 2.5f * progress).coerceAtLeast(0f)
     }
 
     private fun isSelect(code: Int) = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER ||
@@ -442,7 +496,8 @@ class MainActivity : Activity() {
 
     private sealed class FocusKey {
         object First : FocusKey()
-        object Settings : FocusKey()
+        object Gear : FocusKey()
+        data class Rail(val index: Int) : FocusKey()
         data class App(val pkg: String, val lastSlot: Slot?) : FocusKey()
     }
 

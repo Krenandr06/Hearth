@@ -8,7 +8,7 @@ plugins {
 /**
  * Fails the build if the merged manifest asks for anything beyond Hearth's own (internal) permission.
  * This keeps "local-only, no ad-ware" provable: no INTERNET, no privileged, secure-settings, location,
- * notification-listener or accessibility permissions.
+ * notification-listener or accessibility permissions. The only one allowed is read-only READ_EPG_DATA.
  */
 abstract class VerifyManifestPermissions : DefaultTask() {
     @get:InputFile
@@ -21,7 +21,11 @@ abstract class VerifyManifestPermissions : DefaultTask() {
     fun verify() {
         val text = manifest.get().asFile.readText()
         val declared = Regex("<uses-permission[^>]*android:name=\"([^\"]+)\"").findAll(text).map { it.groupValues[1] }.toList()
-        val allowed = setOf("${appId.get()}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")
+        // READ_EPG_DATA: read-only channel listing for the Live TV check (openspec change add-inputs-rail).
+        val allowed = setOf(
+            "${appId.get()}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+            "com.android.providers.tv.permission.READ_EPG_DATA",
+        )
         val bad = declared.filter { it !in allowed }
         if (bad.isNotEmpty()) {
             throw GradleException("Merged manifest requests permissions Hearth must not use: $bad")

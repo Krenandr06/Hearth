@@ -4,8 +4,9 @@
 go-ahead in chat, one step at a time. Each step lists what it does, what to check, and how to undo it.
 
 TV: Sony BRAVIA 4K GB ATV3, Android TV 9 (API 28), 32-bit ARM, `192.168.50.15:5555`.
-APK: `app/build/outputs/apk/release/app-release.apk` (about 330 KB, no native code, no permissions, minSdk 28,
-signed with the local debug key).
+APK: `app/build/outputs/apk/release/app-release.apk` (about 340 KB, no native code, minSdk 28, signed with the local
+debug key). Its only permission is `READ_EPG_DATA`: read-only channel listing for the Live TV check, granted at
+install with no prompt, local only.
 
 ## Ground rules
 
@@ -78,7 +79,15 @@ Check with the remote:
       test this.
 - [ ] Select opens Netflix. Back returns to Hearth with Netflix still focused.
 - [ ] Hold Select on a tile: the menu opens (Move / Add or Remove top row / Hide). Try Move, then put it back.
-- [ ] Hearth settings → Open TV settings opens Sony's settings.
+- [ ] **Inputs column**: there's one card per HDMI port the remote's Input list shows, with the same names
+      (including any you renamed, e.g. "Switch") and a device name under it when HDMI-CEC reports one. The dot is
+      filled for anything switched on.
+      Also capture `adb -s $TV logcat -d -s HearthInputs:I` (what the TV reports for each input), in case a name or
+      state looks wrong.
+- [ ] Left from the first column → an input card; Select on the Switch's card shows the Switch full screen (Sony's
+      player). Home brings Hearth back. Right returns to the tile you came from.
+- [ ] Up from the top row → the gear next to the clock; Select opens Hearth settings → Open TV settings opens Sony's
+      settings.
 - [ ] Memory: `adb -s $TV shell dumpsys meminfo com.ST.Hearth | grep "TOTAL PSS"` is under 60 MB (60000 K).
 
 Undo: press Home and the stock launcher is back. Nothing has changed yet.
@@ -140,6 +149,23 @@ adb -s $TV shell cmd package resolve-activity -a android.intent.action.MAIN -c a
 Check: after a few seconds of Sony's `FallbackHome`, Hearth appears. The stock launcher is still disabled.
 
 Undo: same as step 5.
+
+### Live TV check (separate; needs its own go-ahead)
+
+This only reads. It answers "can Hearth see the antenna channels?", which decides how a later live-TV change (channel
+row with recents) can work. It can run any time after step 2, and doesn't need Hearth to be Home.
+
+1. Hearth → gear → **Live TV check**. Note what it shows: the tuner's name and how many channels are readable,
+   with examples.
+2. `adb -s $TV logcat -d -s HearthLiveTv:I` saves the same text.
+3. Compare it with Sony's own channel list (TV button → channel list).
+
+The result tells us which route is open:
+- **Channels readable**: Hearth can show a channel row (recents first) and open channels in Sony's player.
+- **0 readable while Sony shows channels**: the system hides them from Hearth. Live TV would stay a hand-off to
+  Sony's TV app, and recents would only cover what Hearth itself opened.
+
+Undo: nothing to undo.
 
 ---
 

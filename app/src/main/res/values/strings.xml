@@ -1,6 +1,13 @@
 <resources>
     <string name="app_name">Hearth</string>
     <string name="settings_tile">Hearth settings</string>
+    <string name="input_failed">%1$s can\'t be shown</string>
+    <string name="input_fake">%1$s is a stand-in input (emulator)</string>
+    <string name="input_connected">connected</string>
+    <string name="inputs_heading">Inputs</string>
+    <string name="settings_live_tv">Live TV check</string>
+    <string name="settings_live_tv_running">Checking…</string>
+    <string name="settings_ok">OK</string>
     <string name="launch_failed">%1$s can\'t be opened</string>
     <string name="menu_move">Move</string>
     <string name="menu_add_top">Add to top row</string>

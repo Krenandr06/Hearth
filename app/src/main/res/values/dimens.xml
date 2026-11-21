@@ -3,9 +3,14 @@
     <!-- TV-safe margins: 5% of 960x540 dp. -->
     <dimen name="safe_h">48dp</dimen>
     <dimen name="safe_v">27dp</dimen>
+    <!-- Inputs cards column (left), then the grid. content_start = safe_h + rail_width + gap. -->
+    <dimen name="rail_width">128dp</dimen>
+    <dimen name="content_start">194dp</dimen>
     <!-- Height of the top shelf above the top row. -->
     <dimen name="shelf_height">232dp</dimen>
     <dimen name="backdrop_height">380dp</dimen>
-    <dimen name="tile_gap">12dp</dimen>
+    <dimen name="tile_gap">10dp</dimen>
     <dimen name="section_gap">18dp</dimen>
+    <!-- Heading + first card start just above the top row (safe_v + shelf_height - heading). -->
+    <dimen name="rail_top">236dp</dimen>
 </resources>

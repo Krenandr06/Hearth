@@ -4,14 +4,17 @@ A buttery-simple, Apple TV-style home screen for Android TV, built for a Sony BR
 2 GB RAM).
 
 - **Just your apps.** A soft "top shelf" backdrop from the focused app, a top row of up to 5 favourites, and every
-  other app below as banner tiles. A clock sits top-right. No rows from the internet, no recommendations, no ads.
+  other app below as banner tiles. A clock and a settings gear sit top-right. No rows from the internet, no
+  recommendations, no ads.
+- **Inputs on the left.** One labelled card per HDMI input ("Switch", with "Nintendo Switch" under it via HDMI-CEC)
+  and a dot when something is connected. Select hands the input to Sony's own TV player, just like the Input
+  button. With no HDMI inputs, the apps use the full width.
 - **Remote only.** Arrows move, Select opens. **Hold Select** (or press Menu) on a tile for Move, Add to / Remove
-  from top row, and Hide. The **Hearth settings** tile at the end restores hidden apps, resets the layout, and opens
-  the TV's own Settings.
-- **No network, no permissions.** The APK requests nothing (not even `INTERNET`) and contains no native code.
-  `./gradlew check` fails if that ever changes.
-- **Light.** About 330 KB, plain Android Views. On the emulator: about 37 MB idle and a cold start in about 0.55 s.
-- Left edge kept free for a future HDMI inputs rail.
+  from top row, and Hide. Up from the top row reaches the **gear**: restore hidden apps, reset the layout, run the
+  read-only **Live TV check**, or open the TV's own Settings.
+- **No network.** The only permission is `READ_EPG_DATA` (read-only channel listing for the Live TV check; no
+  prompt). No `INTERNET`, no native code. `./gradlew check` fails if that ever changes.
+- **Light.** About 340 KB, plain Android Views. On the emulator: 37–49 MB, and a cold start in about 0.55 s.
 
 ## Build and test
 
@@ -41,6 +44,9 @@ The TV's streaming apps in `tv-backup-2026-11-21/apks/` are almost all 32-bit on
 emulator. Crackle installs as-is, and Tubi's backup is missing its splits. `tools/emulator-standins.sh` builds tiny
 stand-in apps with the real package names, labels and banners. It reads the backup without changing it and writes to
 `build/standins/`. Never install the stand-ins on the TV.
+
+Debug builds show three stand-in HDMI inputs when the device has none (the emulator), so the inputs column can be
+tested. Selecting one just shows a toast. Release builds never show them.
 
 ## Make Hearth the home screen on the BRAVIA
 

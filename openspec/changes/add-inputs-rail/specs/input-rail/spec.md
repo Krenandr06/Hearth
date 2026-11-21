@@ -31,12 +31,16 @@ Each entry SHALL show whether a device is connected (a filled dot) or not (a hol
 - **WHEN** a device is connected to HDMI 3 while Hearth is showing
 - **THEN** the HDMI 3 entry changes to connected within 2 seconds
 
-### Requirement: Collapsed and expanded rail
-While focus is elsewhere the rail SHALL show only small icons with their state, inside the left margin. When an entry has focus the rail SHALL expand over the grid with a dark backdrop and show the names, and collapse again when focus leaves.
+### Requirement: Labelled input cards
+Each input SHALL be shown as a card with its name always visible (and the device name beneath when known), in a column to the left of the apps under an "Inputs" heading, top-aligned with the top row. The focused card SHALL turn white and lift slightly. The column SHALL take room only when there are inputs; otherwise the apps use the full width.
 
 #### Scenario: Entering the rail
 - **WHEN** the viewer presses Left from the first column
-- **THEN** the rail expands, showing the input names, with one entry focused
+- **THEN** the nearest-used input card is focused, and every card's name stays readable
+
+#### Scenario: No inputs, no column
+- **WHEN** the TV reports no HDMI inputs
+- **THEN** the apps start at the normal left margin
 
 ### Requirement: Switching to an input
 Selecting an entry SHALL ask the TV's own TV app to show that input full screen, whether or not a device is connected. If no app can show it, Hearth SHALL stay on screen and show a short message.

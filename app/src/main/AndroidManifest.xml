@@ -2,7 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Hearth is local-only: no INTERNET and no other permissions. ./gradlew check enforces this. -->
+    <!-- Hearth is local-only: no INTERNET; READ_EPG_DATA is the only permission. ./gradlew check enforces this. -->
+
+    <!-- Read-only channel listing for the settings page's Live TV check (install-time on Android 9, no prompt). -->
+    <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" />
 
     <!-- androidx.core adds this for ContextCompat.registerReceiver, which Hearth never uses. -->
     <permission

@@ -15,7 +15,7 @@ Whenever the home screen is visible, exactly one element SHALL have focus: a til
 
 #### Scenario: Returning from an input
 - **WHEN** the viewer switches to "Switch" from the rail and later presses Home
-- **THEN** Hearth shows with the "Switch" entry or the previously focused tile focused
+- **THEN** Hearth shows with the "Switch" card or the previously focused tile focused
 
 ### Requirement: D-pad moves between tiles
 Left and Right SHALL move focus to the neighbouring tile and SHALL stop at the ends of a row without wrapping. Down from the top row SHALL move to the grid tile nearest below, Up from the first grid row SHALL move to the nearest top-row tile, and Up and Down inside the grid SHALL move one row. Left from the first column SHALL enter the inputs rail when it is shown, and Up from the top row SHALL move to the settings icon.

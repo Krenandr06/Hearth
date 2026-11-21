@@ -12,6 +12,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import com.ST.Hearth.apps.AppSource
+import com.ST.Hearth.inputs.LiveTvProbe
 import com.ST.Hearth.model.HomeLayout
 import com.ST.Hearth.model.KeyValue
 import com.ST.Hearth.model.LayoutStore
@@ -59,6 +60,7 @@ class SettingsActivity : Activity() {
 
         header(null)
         row(getString(R.string.settings_reset)) { confirmReset() }
+        row(getString(R.string.settings_live_tv)) { runLiveTvCheck() }
         row(getString(R.string.settings_tv)) {
             try {
                 startActivity(Intent(Settings.ACTION_SETTINGS))
@@ -69,6 +71,20 @@ class SettingsActivity : Activity() {
 
         val focusables = focusableRows()
         (focusables.getOrNull(focusIndex.coerceAtMost(focusables.size - 1)) ?: focusables.firstOrNull())?.requestFocus()
+    }
+
+    /** Read-only: lists tuner inputs and readable channels (see LiveTvProbe). Runs off the main thread. */
+    private fun runLiveTvCheck() {
+        val dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(R.string.settings_live_tv)
+            .setMessage(R.string.settings_live_tv_running)
+            .setPositiveButton(R.string.settings_ok, null)
+            .show()
+        val app = applicationContext
+        Thread {
+            val result = LiveTvProbe.run(app)
+            runOnUiThread { if (!isFinishing && dialog.isShowing) dialog.setMessage(result) }
+        }.start()
     }
 
     private fun focusableRows(): List<View> = (0 until rows.childCount).map { rows.getChildAt(it) }.filter { it.isFocusable }

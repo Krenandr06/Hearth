@@ -17,16 +17,15 @@ import com.ST.Hearth.model.Arranged
 import com.ST.Hearth.model.Section
 import com.ST.Hearth.model.Slot
 
-/** One row of adapter content: the shelf spacer, a gap between sections, an app tile, or the Settings tile. */
+/** One row of adapter content: the shelf spacer, a gap between sections, or an app tile. */
 sealed class Item {
     object Shelf : Item()
     object Gap : Item()
     data class App(val app: AppEntry, val slot: Slot) : Item()
-    data class Settings(val slot: Slot) : Item()
 }
 
 /**
- * Whole home screen in one adapter: shelf spacer, top row, gap, grid, Settings. Spacer and gap span the
+ * Whole home screen in one adapter: shelf spacer, top row, gap, grid. Spacer and gap span the
  * full width; tiles span one column.
  */
 class HomeAdapter(
@@ -50,15 +49,12 @@ class HomeAdapter(
         arranged.top.forEachIndexed { i, a -> list += Item.App(a, Slot(Section.TOP, i)) }
         if (arranged.top.isNotEmpty()) list += Item.Gap
         arranged.grid.forEachIndexed { i, a -> list += Item.App(a, Slot(Section.GRID, i)) }
-        list += Item.Settings(Slot(Section.GRID, arranged.grid.size))
         items = list
         @Suppress("NotifyDataSetChanged") // stable ids keep views; the list is ~30 items
         notifyDataSetChanged()
     }
 
-    fun positionOf(slot: Slot): Int = items.indexOfFirst {
-        (it is Item.App && it.slot == slot) || (it is Item.Settings && it.slot == slot)
-    }
+    fun positionOf(slot: Slot): Int = items.indexOfFirst { it is Item.App && it.slot == slot }
 
     fun positionOf(pkg: String): Int = items.indexOfFirst { it is Item.App && it.app.pkg == pkg }
 
@@ -69,7 +65,6 @@ class HomeAdapter(
     override fun getItemId(position: Int): Long = when (val it = items[position]) {
         Item.Shelf -> -1L
         Item.Gap -> -2L
-        is Item.Settings -> -3L
         is Item.App -> it.app.pkg.hashCode().toLong() and 0xFFFFFFFFL
     }
 
@@ -90,7 +85,6 @@ class HomeAdapter(
             Item.Shelf -> holder.itemView.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, shelfHeight)
             Item.Gap -> holder.itemView.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, gapHeight)
             is Item.App -> (holder as TileHolder).bindApp(item)
-            is Item.Settings -> (holder as TileHolder).bindSettings(item)
         }
     }
 
@@ -134,21 +128,6 @@ class HomeAdapter(
                 loader.load(app) { loaded -> if (boundPkg == app.pkg) showArt(loaded, app.label) }
             }
             setMoving(app.pkg == movingPkg)
-            snapFocus(itemView.isFocused)
-        }
-
-        fun bindSettings(item: Item.Settings) {
-            boundPkg = null
-            val text = itemView.context.getString(R.string.settings_tile)
-            label.text = text
-            itemView.contentDescription = text
-            banner.setImageDrawable(null)
-            frame.setBackgroundResource(R.drawable.tile_placeholder)
-            icon.setImageResource(R.drawable.ic_settings)
-            icon.visibility = View.VISIBLE
-            inner.text = text
-            inner.visibility = View.VISIBLE
-            setMoving(false)
             snapFocus(itemView.isFocused)
         }
 
