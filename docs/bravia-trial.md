@@ -1,0 +1,161 @@
+# Hearth on the Sony BRAVIA: real-TV trial plan
+
+**Status: not started. Nothing here has been run on the TV.** Every step that touches the TV waits for an explicit
+go-ahead in chat, one step at a time. Each step lists what it does, what to check, and how to undo it.
+
+TV: Sony BRAVIA 4K GB ATV3, Android TV 9 (API 28), 32-bit ARM, `192.168.50.15:5555`.
+APK: `app/build/outputs/apk/release/app-release.apk` (about 330 KB, no native code, no permissions, minSdk 28,
+signed with the local debug key).
+
+## Ground rules
+
+- **Pick a time when nobody is watching** (Dad plays Zelda on HDMI). Steps 1–4 are invisible or one keypress away
+  from normal. Step 5 changes what Home does, and step 7 reboots the TV.
+- **Always name the TV** with `-s 192.168.50.15:5555`. The emulator may be connected at the same time. Never use
+  `./gradlew installDebug` while the TV is connected, because it installs on *every* connected device.
+- **Stop at the first surprise**, undo that step, and report back. Don't improvise on the TV.
+- Never uninstall Hearth while the stock launcher is disabled. With no launcher left, the TV shows Sony's blank
+  `FallbackHome` (seen on the emulator). Always re-enable the stock launcher first.
+
+```bash
+TV=192.168.50.15:5555
+adb connect $TV
+```
+
+## What the emulator rehearsal showed
+
+On the `TV_1080p` emulator (Android TV 16), every step below was run in this order with the same commands:
+
+- `set-home-activity` printed `Success` and changed nothing while `com.google.android.tvlauncher` was enabled (HOME
+  priority 2, like the TV).
+- Disabling it made Hearth Home at once, and that survived a reboot.
+- `pm enable` handed Home straight back.
+
+The TV runs a different Android version, so each step still needs checking there.
+
+---
+
+### Step 1: read-only look at Home handlers (needs go-ahead, read-only)
+
+```bash
+adb -s $TV shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.HOME
+adb -s $TV shell cmd package resolve-activity -a android.intent.action.MAIN -c android.intent.category.HOME
+adb -s $TV shell df -h /data
+```
+
+Check:
+- Which packages answer HOME, and at what `priority`. Expected: `com.google.android.tvlauncher` (2) and
+  `com.android.tv.settings` `FallbackHome` (very low). **If `com.google.android.leanbacklauncher` or
+  `com.google.android.tungsten.setupwraith` (`RecoveryActivity`) is also listed at priority ≥ 0, stop.** They could
+  take Home instead of Hearth in step 5, and we decide together what to do before touching anything.
+- There's at least 50 MB free on `/data`.
+
+Undo: nothing to undo.
+
+### Step 2: install Hearth (needs go-ahead)
+
+```bash
+adb -s $TV install app-release.apk
+adb -s $TV shell pm list packages com.ST.Hearth
+```
+
+Check: `package:com.ST.Hearth` is listed. The TV looks the same; Hearth is just one more app in the stock
+launcher's app list.
+
+Undo: `adb -s $TV uninstall com.ST.Hearth`
+
+### Step 3: try Hearth as an ordinary app (needs go-ahead)
+
+```bash
+adb -s $TV shell am start -W -n com.ST.Hearth/.MainActivity
+```
+
+Check with the remote:
+- [ ] Tiles appear in under 1 s (`TotalTime` above), and the real apps show their banners. Netflix, YouTube and Prime
+      Video should be in the top row.
+- [ ] Arrows move focus smoothly. The focused tile lifts and shows its name, and the backdrop follows.
+- [ ] **Hold an arrow down**: focus runs and stops within one tile of where you let go. The emulator couldn't
+      test this.
+- [ ] Select opens Netflix. Back returns to Hearth with Netflix still focused.
+- [ ] Hold Select on a tile: the menu opens (Move / Add or Remove top row / Hide). Try Move, then put it back.
+- [ ] Hearth settings → Open TV settings opens Sony's settings.
+- [ ] Memory: `adb -s $TV shell dumpsys meminfo com.ST.Hearth | grep "TOTAL PSS"` is under 60 MB (60000 K).
+
+Undo: press Home and the stock launcher is back. Nothing has changed yet.
+
+### Step 4: ask nicely for Home (needs go-ahead)
+
+```bash
+adb -s $TV shell cmd package set-home-activity com.ST.Hearth/.MainActivity
+```
+
+Then press Home. Expected: the stock launcher still wins because of its priority 2, as on the emulator. If Hearth
+opens, or a "choose a home app" dialog appears, that's fine; pick Hearth and skip step 5.
+
+Undo: `adb -s $TV shell cmd package set-home-activity com.google.android.tvlauncher/.MainActivity`
+
+### Step 5: disable the stock launcher (needs a separate, explicit go-ahead)
+
+Only after steps 3–4 went well.
+
+```bash
+adb -s $TV shell pm disable-user --user 0 com.google.android.tvlauncher
+adb -s $TV shell cmd package resolve-activity -a android.intent.action.MAIN -c android.intent.category.HOME
+```
+
+Check:
+- [ ] `resolve-activity` names `com.ST.Hearth`.
+- [ ] Home on the remote shows Hearth, from inside Netflix and from Sony's TV/HDMI screens.
+- **If anything else answers Home** (Leanback launcher, a setup screen, a chooser, a blank screen), undo
+  immediately and report.
+
+Undo (Home goes straight back to the stock launcher):
+`adb -s $TV shell pm enable com.google.android.tvlauncher`
+
+### Step 6: remote buttons with Hearth as Home (needs go-ahead)
+
+None of these depend on Hearth, but some TVs route them through the stock launcher. Check each and note any that
+break:
+
+- [ ] **Input** button → Sony's input list → HDMI (the Switch) shows, and Home comes back to Hearth. *This is the
+      one that matters most for Dad.*
+- [ ] **TV** / live TV button (Sony `tvx`), if used.
+- [ ] **Netflix** button (and any other app buttons on the remote).
+- [ ] **Mic / Google Assistant** button.
+- [ ] **Settings** / Action Menu button. Hearth's settings page also has "Open TV settings" as a fallback.
+- [ ] Volume, including holding it.
+
+Undo: same as step 5 (`pm enable com.google.android.tvlauncher`).
+
+### Step 7: reboot test (optional; needs its own go-ahead, nobody watching)
+
+```bash
+adb -s $TV reboot
+# wait about 1–2 minutes, then:
+adb connect $TV
+adb -s $TV shell pm list packages -d | grep tvlauncher
+adb -s $TV shell cmd package resolve-activity -a android.intent.action.MAIN -c android.intent.category.HOME
+```
+
+Check: after a few seconds of Sony's `FallbackHome`, Hearth appears. The stock launcher is still disabled.
+
+Undo: same as step 5.
+
+---
+
+## Going back, at any time
+
+1. `adb -s $TV shell pm enable com.google.android.tvlauncher`. The stock Home is back immediately.
+2. Optional, and only after step 1: `adb -s $TV uninstall com.ST.Hearth`
+
+Without a computer, this is expected to work but hasn't been verified on this TV: Hearth settings → Open TV settings →
+Apps → See all apps → Show system apps → **Android TV Home** → Enable.
+
+The debloat changes from 2026-11-21 (`tv-backup-2026-11-21/`) are separate and are not touched by any step here.
+
+## Things to watch after the trial
+
+- Play Store updates to the stock launcher shouldn't re-enable it, but check `pm list packages -d` after a big
+  system update.
+- Hearth keeps no background service, so after a low-memory kill the first Home press is a cold start. It took
+  about 0.55 s on the emulator; measure it on the TV in step 3.
