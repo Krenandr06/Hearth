@@ -1,7 +1,20 @@
 # Hearth on the Sony BRAVIA: real-TV trial plan
 
 **Status: step 2 done (2026-11-21, Hearth 2.0 installed; Home still the stock launcher). Step 1 skipped for
-now (read-only, needed before step 5). Nothing else has been run on the TV.** Every step that touches the TV waits for an explicit
+now (read-only, needed before step 5). Step 3 started: Hearth opened with `am start`, and the read-only results are
+below. The remote checks are still to do. Home is still the stock launcher.**
+
+### Step 3 results so far (2026-11-21, read-only from adb)
+
+- Opened with no crash. The real banners render (Netflix, YouTube, Prime Video, Disney+, Hulu in the top row).
+- First-ever cold start: `TotalTime` 1836 ms (over the 1 s budget; the first launch includes one-time work). Not
+  re-measured, because someone was using the remote. Re-measure later with `am force-stop` + `am start -W`.
+- Memory: 57.8 MB PSS right after start, settling to 24.6 MB (budget 60 MB).
+- Inputs the TV reports (`HearthInputs` log): HDMI 1 (CEC device "UBP-X700", a Sony Blu-ray player), HDMI 2,
+  HDMI 3/ARC, HDMI 4, plus composite "Video" (not shown: not HDMI). None have custom names, so to see "Switch", rename
+  that port in Sony's input settings. **Sony reports every HDMI port as connected**, so all dots are lit. On this TV
+  the dot doesn't mean much.
+- Tuner present: `com.sony.dtv.tvinput.tuner/.AtscTunerInputService/HW0`, "Cable/Antenna" (for the Live TV check). Every step that touches the TV waits for an explicit
 go-ahead in chat, one step at a time. Each step lists what it does, what to check, and how to undo it.
 
 TV: Sony BRAVIA 4K GB ATV3, Android TV 9 (API 28), 32-bit ARM, `192.168.50.15:5555`.
