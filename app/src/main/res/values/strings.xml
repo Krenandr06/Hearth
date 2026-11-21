@@ -1,4 +1,21 @@
 <resources>
     <string name="app_name">Hearth</string>
-    <string name="dream_label">Hearth Ambient</string>
+    <string name="settings_tile">Hearth settings</string>
+    <string name="launch_failed">%1$s can\'t be opened</string>
+    <string name="menu_move">Move</string>
+    <string name="menu_add_top">Add to top row</string>
+    <string name="menu_remove_top">Remove from top row</string>
+    <string name="menu_hide">Hide</string>
+    <string name="moving_hint">Use the arrows to move %1$s, then press Select</string>
+    <string name="settings_title">Hearth</string>
+    <string name="settings_hidden">Hidden apps</string>
+    <string name="settings_hidden_none">No hidden apps</string>
+    <string name="settings_show">Show %1$s</string>
+    <string name="settings_reset">Reset layout</string>
+    <string name="settings_reset_confirm">Show all hidden apps and put every app back in its original place?</string>
+    <string name="settings_reset_ok">Reset</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_tv">Open TV settings</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_tv_failed">TV settings can\'t be opened</string>
 </resources>

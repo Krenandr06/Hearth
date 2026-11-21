@@ -5,5 +5,25 @@
         <item name="android:colorBackground">@color/hearth_base</item>
         <item name="android:navigationBarColor">@color/hearth_base</item>
         <item name="android:statusBarColor">@color/hearth_base</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:colorAccent">@color/text</item>
+    </style>
+
+    <style name="Hearth.MenuItem" parent="@android:style/Widget.TextView">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:background">@drawable/menu_item_bg</item>
+        <item name="android:textColor">@color/menu_item_text</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:ellipsize">end</item>
     </style>
 </resources>

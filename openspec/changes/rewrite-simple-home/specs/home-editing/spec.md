@@ -54,7 +54,7 @@ The Settings tile SHALL open a Hearth settings page offering Hidden apps, Reset 
 - **THEN** the TV's system Settings app opens
 
 ### Requirement: Layout persists locally
-Order, top-row membership and hidden apps SHALL be stored on the device only and SHALL survive Hearth restarts and TV reboots. Entries for apps that are no longer installed SHALL be dropped without disturbing the others.
+Order, top-row membership and hidden apps SHALL be stored on the device only and SHALL survive Hearth restarts and TV reboots. Entries for apps that are not installed SHALL be ignored without disturbing the others, and SHALL be pruned the next time the viewer edits the layout.
 
 #### Scenario: Survives restart
 - **WHEN** the viewer reorders the top row and Hearth's process is killed and restarted

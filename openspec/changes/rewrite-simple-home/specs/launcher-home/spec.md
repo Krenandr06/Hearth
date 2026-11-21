@@ -61,8 +61,12 @@ Selecting an app tile SHALL start that app's TV-launcher entry, or its regular l
 Hearth SHALL reflect app installs, removals, updates, and enable/disable changes while running, without a restart.
 
 #### Scenario: App installed
-- **WHEN** a TV app is installed while Hearth is running
+- **WHEN** a TV app that Hearth has never shown is installed while Hearth is running
 - **THEN** it appears at the end of the grid within 3 seconds of Hearth next being visible
+
+#### Scenario: App reinstalled or updated
+- **WHEN** an app Hearth already placed is reinstalled, or briefly disappears while it updates
+- **THEN** it returns to its previous place rather than the end of the grid
 
 #### Scenario: App removed
 - **WHEN** an app is uninstalled or disabled

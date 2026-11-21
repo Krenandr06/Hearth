@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="hearth_base">#FF0A0D14</color>
+    <color name="surface">#FF1D2029</color>
+    <color name="surface_raised">#FF2A2E39</color>
+    <color name="text">#FFFFFFFF</color>
+    <color name="text_dim">#B3FFFFFF</color>
+    <color name="scrim">#B3000000</color>
+    <color name="on_focus">#FF0A0D14</color>
 </resources>

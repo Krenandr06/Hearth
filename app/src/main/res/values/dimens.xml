@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- TV-safe margins: 5% of 960x540 dp. -->
+    <dimen name="safe_h">48dp</dimen>
+    <dimen name="safe_v">27dp</dimen>
+    <!-- Height of the top shelf above the top row. -->
+    <dimen name="shelf_height">232dp</dimen>
+    <dimen name="backdrop_height">380dp</dimen>
+    <dimen name="tile_gap">12dp</dimen>
+    <dimen name="section_gap">18dp</dimen>
+</resources>
