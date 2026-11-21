@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hearth mark: a cool dark disc with an inner ember glow that fades to the spectrum edge. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <gradient android:type="radial" android:gradientRadius="48dp"
+                android:startColor="#FFFFB45A" android:centerColor="#FFE0574A" android:endColor="#FF5B3FD0" />
+        </shape>
+    </item>
+    <item android:top="20dp" android:bottom="20dp" android:left="20dp" android:right="20dp">
+        <shape android:shape="oval">
+            <gradient android:type="radial" android:gradientRadius="28dp"
+                android:startColor="#FFFFF3D6" android:endColor="#00FFB45A" />
+        </shape>
+    </item>
+</layer-list>

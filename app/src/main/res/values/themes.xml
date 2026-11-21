@@ -1,0 +1,9 @@
+<resources>
+
+    <style name="Theme.Hearth" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/hearth_base</item>
+        <item name="android:colorBackground">@color/hearth_base</item>
+        <item name="android:navigationBarColor">@color/hearth_base</item>
+        <item name="android:statusBarColor">@color/hearth_base</item>
+    </style>
+</resources>
