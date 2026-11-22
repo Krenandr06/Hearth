@@ -7,9 +7,11 @@ A buttery-simple, Apple TV-style home screen for Android TV, built for a Sony BR
   whole background (like Apple TV). The focused tile lifts with a white ring and its name. A top row of up to 5
   favourites sits apart from the grid of every other app. A clock and a settings gear sit top-right. No rows from
   the internet, no recommendations, no ads.
-- **Inputs on the left.** A slim, full-height glass sidebar with one small labelled card per HDMI input ("Switch",
-  with "Nintendo Switch" under it via HDMI-CEC) and a dot when something is connected. Select hands the input to
-  Sony's own TV player, just like the Input button. With no HDMI inputs, the apps use the full width.
+- **Balanced: inputs on the left, Live TV on the right, apps centred.** Each side is a column of frosted haze cards,
+  angled toward the apps; the focused one swings flat. Left: one card per HDMI input (e.g. "HDMI 1 · UBP-X700" via
+  HDMI-CEC). Right: Live TV (the antenna/cable tuner), Guide, and up to 4 channels (the ones you opened from Hearth
+  first, if the TV lets Hearth read its channel list). Everything opens in Sony's own TV app, like the remote's
+  buttons. With neither column, the apps use the full width.
 - **Remote only.** Arrows move, Select opens. **Hold Select** (or press Menu) on a tile for Move, Add to / Remove
   from top row, and Hide. Up from the top row reaches the **gear**: restore hidden apps, reset the layout, run the
   read-only **Live TV check**, or open the TV's own Settings.
@@ -47,7 +49,8 @@ stand-in apps with the real package names, labels and banners. It reads the back
 `build/standins/`. Never install the stand-ins on the TV.
 
 Debug builds show stand-in HDMI inputs when the device has none (the emulator): the same list the BRAVIA reports
-(HDMI 1 with "UBP-X700", HDMI 2, HDMI 3/ARC, HDMI 4). Selecting one opens a stand-in "picture" screen; Back or Home
+(HDMI 1 with "UBP-X700", HDMI 2, HDMI 3/ARC, HDMI 4), plus a stand-in Live TV column (Cable/Antenna, Guide,
+KCBS 2.1, KNBC 4.1, KABC 7.1, KTTV 11.1). Selecting one opens a stand-in "picture" screen; Back or Home
 returns. Release builds never show them, so install the debug build (`app/build/outputs/apk/debug/app-debug.apk`) on
 the emulator to see the inputs.
 

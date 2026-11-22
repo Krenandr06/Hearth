@@ -32,7 +32,11 @@ import com.ST.Hearth.ui.BannerLoader
 import com.ST.Hearth.ui.HomeAdapter
 import com.ST.Hearth.ui.SceneView
 import com.ST.Hearth.ui.HomeLayoutManager
-import com.ST.Hearth.ui.InputRail
+import com.ST.Hearth.inputs.HdmiInput
+import com.ST.Hearth.live.LiveItem
+import com.ST.Hearth.live.LiveSource
+import com.ST.Hearth.ui.CardItem
+import com.ST.Hearth.ui.SideColumn
 import com.ST.Hearth.ui.Item
 import com.ST.Hearth.ui.Motion
 
@@ -47,7 +51,11 @@ class MainActivity : Activity() {
     private lateinit var shelf: View
     private lateinit var corner: View
     private lateinit var gear: View
-    private lateinit var rail: InputRail
+    private lateinit var rail: SideColumn
+    private lateinit var liveColumn: SideColumn
+    private lateinit var live: LiveSource
+    private var hdmi: List<HdmiInput> = emptyList()
+    private var liveItems: List<LiveItem> = emptyList()
     private lateinit var inputs: InputSource
     private lateinit var scenes: Array<SceneView>
     private var sceneFront = 0
@@ -66,6 +74,7 @@ class MainActivity : Activity() {
     /** Tile focused before the viewer went to the rail or the gear, and the rail entry used last. */
     private var lastContent: Slot? = null
     private var lastRail = 0
+    private var lastLive = 0
 
     /** What should have focus, by identity (package, rail entry or gear) so it survives reorders. */
     private var focusKey: FocusKey = FocusKey.First
@@ -111,21 +120,26 @@ class MainActivity : Activity() {
         corner = findViewById(R.id.corner)
         gear = findViewById(R.id.gear)
         gear.setOnFocusChangeListener { _, has -> if (has) focusKey = FocusKey.Gear }
-        rail = InputRail(
-            findViewById(R.id.rail),
-            onFocused = { i ->
-                lastRail = i
-                focusKey = FocusKey.Rail(i)
-            },
-        )
+        rail = SideColumn(findViewById(R.id.rail), R.id.railList, mirror = false) { i ->
+            lastRail = i
+            focusKey = FocusKey.Rail(i)
+        }
+        liveColumn = SideColumn(findViewById(R.id.live), R.id.liveList, mirror = true) { i ->
+            lastLive = i
+            focusKey = FocusKey.Live(i)
+        }
         inputs = InputSource(this) { found ->
-            rail.submit(found)
-            // The inputs column only takes room when there are inputs; otherwise the grid uses the full width.
-            val start = res.getDimensionPixelSize(if (found.isEmpty()) R.dimen.safe_h else R.dimen.content_start)
-            if (list.paddingStart != start) {
-                list.setPaddingRelative(start, list.paddingTop, list.paddingEnd, list.paddingBottom)
-                relayoutScenes()
-            }
+            hdmi = found
+            val connected = getString(R.string.input_connected)
+            rail.submit(found.map { CardItem(it.id, it.name, it.device, it.connected,
+                listOfNotNull(it.name, it.device, connected.takeIf { _ -> it.connected }).joinToString(", ")) })
+            updateSidePadding()
+            rebuildPolicy()
+        }
+        live = LiveSource(this) { items ->
+            liveItems = items
+            liveColumn.submit(items.map { CardItem(it.key, it.title, it.subtitle) })
+            updateSidePadding()
             rebuildPolicy()
         }
         scenes = arrayOf(findViewById(R.id.sceneA), findViewById(R.id.sceneB))
@@ -157,6 +171,7 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         inputs.start()
+        live.refresh() // picks up channels and the order of recently opened ones
     }
 
     override fun onStop() {
@@ -201,7 +216,7 @@ class MainActivity : Activity() {
      * and the tile you left from eases back down to its focused size, as if the app shrank back into it.
      */
     private fun settleIn() {
-        val parts = listOf(list, findViewById(R.id.rail), corner)
+        val parts = listOf(list, findViewById(R.id.rail), findViewById(R.id.live), corner)
         val root = shelf
         for (v in parts) {
             v.animate().cancel()
@@ -218,9 +233,9 @@ class MainActivity : Activity() {
         // After the reload's rebind, start the focused tile a little large and let it settle.
         list.post {
             val frame = list.focusedChild?.findViewById<View>(R.id.frame)
-            val card = rail.focusedView()
+            val card = rail.focusedView() ?: liveColumn.focusedView()
             for (v in listOfNotNull(frame, card)) {
-                val target = if (v === card) InputRail.FOCUS_SCALE else HomeAdapter.FOCUS_SCALE
+                val target = if (v === card) SideColumn.FOCUS_SCALE else HomeAdapter.FOCUS_SCALE
                 v.scaleX = target * POP
                 v.scaleY = target * POP
                 v.animate().scaleX(target).scaleY(target).setDuration(SETTLE_MS + 120).setInterpolator(Motion.EASE).withLayer().start()
@@ -237,6 +252,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         watcher?.close()
         loader.shutdown()
+        live.shutdown()
         main.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
@@ -281,7 +297,7 @@ class MainActivity : Activity() {
     }
 
     private fun rebuildPolicy() {
-        policy = FocusPolicy(arranged.top.size, arranged.grid.size, rail.size, COLUMNS)
+        policy = FocusPolicy(arranged.top.size, arranged.grid.size, rail.size, COLUMNS, liveColumn.size)
     }
 
     private fun apply(layout: SavedLayout) {
@@ -293,6 +309,7 @@ class MainActivity : Activity() {
         FocusKey.First -> policy.first()
         FocusKey.Gear -> Slot(Section.GEAR, 0)
         is FocusKey.Rail -> policy.clamp(Slot(Section.RAIL, key.index))
+        is FocusKey.Live -> policy.clamp(Slot(Section.LIVE, key.index))
         is FocusKey.App -> {
             val t = arranged.top.indexOfFirst { it.pkg == key.pkg }
             val g = arranged.grid.indexOfFirst { it.pkg == key.pkg }
@@ -326,6 +343,7 @@ class MainActivity : Activity() {
     private fun focusedSlot(): Slot? {
         if (gear.isFocused) return Slot(Section.GEAR, 0)
         rail.focusedIndex().takeIf { it >= 0 }?.let { return Slot(Section.RAIL, it) }
+        liveColumn.focusedIndex().takeIf { it >= 0 }?.let { return Slot(Section.LIVE, it) }
         val child = list.focusedChild ?: return null
         val pos = list.getChildAdapterPosition(child)
         return when (val item = adapter.items.getOrNull(pos)) {
@@ -338,6 +356,7 @@ class MainActivity : Activity() {
         when (slot.section) {
             Section.GEAR -> { pendingFocus = null; gear.requestFocus(); return }
             Section.RAIL -> { pendingFocus = null; rail.focus(slot.index); return }
+            Section.LIVE -> { pendingFocus = null; liveColumn.focus(slot.index); return }
             else -> Unit
         }
         val pos = adapter.positionOf(slot)
@@ -417,7 +436,7 @@ class MainActivity : Activity() {
             return true
         }
         val from = focusedSlot() ?: run { focus(slotFor(focusKey)); return true }
-        val to = policy.next(from, dir, lastContent, lastRail)
+        val to = policy.next(from, dir, lastContent, lastRail, lastLive)
         if (to != from) focus(to)
         return true
     }
@@ -457,7 +476,16 @@ class MainActivity : Activity() {
             openSettings()
             return
         }
-        rail.input(rail.focusedIndex())?.let { input ->
+        liveItems.getOrNull(liveColumn.focusedIndex())?.let { item ->
+            popFocused(liveColumn.focusedView())
+            leftForApp = true
+            if (!live.open(item)) {
+                leftForApp = false
+                Toast.makeText(this, getString(R.string.live_failed, item.title), Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+        hdmi.getOrNull(rail.focusedIndex())?.let { input ->
             popFocused(rail.focusedView())
             leftForApp = true
             if (!inputs.switchTo(input)) {
@@ -500,7 +528,8 @@ class MainActivity : Activity() {
     private fun setHomeFocusable(focusable: Boolean) {
         val mode = if (focusable) ViewGroup.FOCUS_AFTER_DESCENDANTS else ViewGroup.FOCUS_BLOCK_DESCENDANTS
         list.descendantFocusability = mode
-        (findViewById<ViewGroup>(R.id.rail)).descendantFocusability = mode
+        rail.setFocusable(focusable)
+        liveColumn.setFocusable(focusable)
         gear.isFocusable = focusable
     }
 
@@ -619,12 +648,25 @@ class MainActivity : Activity() {
         val oy = -view.top.toFloat()
         return SceneView.Geometry(
             contentL = list.paddingStart + ox,
-            contentR = screenW - res.getDimensionPixelSize(R.dimen.safe_h) + ox,
+            contentR = screenW - list.paddingEnd + ox, // symmetric padding, so the logo sits on the screen's centre
             bandTop = res.getDimensionPixelSize(R.dimen.scene_top_gap) + oy,
             bandBottom = list.paddingTop + res.getDimensionPixelSize(R.dimen.shelf_height) -
                 res.getDimensionPixelSize(R.dimen.scene_bottom_gap) + oy,
             avoid = floatArrayOf(corner.left - pad + ox, corner.top - pad + oy, corner.right + pad + ox, corner.bottom + pad + oy),
         )
+    }
+
+    /**
+     * Apps stay centred: when either side column has cards, both sides get the same padding (a column on one
+     * side is balanced by space on the other); with no columns the apps use the full width.
+     */
+    private fun updateSidePadding() {
+        val res = resources
+        val side = res.getDimensionPixelSize(if (hdmi.isEmpty() && liveItems.isEmpty()) R.dimen.safe_h else R.dimen.content_side)
+        if (list.paddingStart != side || list.paddingEnd != side) {
+            list.setPaddingRelative(side, list.paddingTop, side, list.paddingBottom)
+            relayoutScenes()
+        }
     }
 
     private fun relayoutScenes() {
@@ -671,6 +713,7 @@ class MainActivity : Activity() {
         object First : FocusKey()
         object Gear : FocusKey()
         data class Rail(val index: Int) : FocusKey()
+        data class Live(val index: Int) : FocusKey()
         data class App(val pkg: String, val lastSlot: Slot?) : FocusKey()
     }
 

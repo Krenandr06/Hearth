@@ -6,6 +6,7 @@ import com.ST.Hearth.model.Direction.RIGHT
 import com.ST.Hearth.model.Direction.UP
 import com.ST.Hearth.model.Section.GEAR
 import com.ST.Hearth.model.Section.GRID
+import com.ST.Hearth.model.Section.LIVE
 import com.ST.Hearth.model.Section.RAIL
 import com.ST.Hearth.model.Section.TOP
 import org.junit.Assert.assertEquals
@@ -106,5 +107,36 @@ class FocusPolicyTest {
         assertEquals(Slot(RAIL, 2), p.clamp(Slot(RAIL, 7)))
         assertEquals(Slot(TOP, 0), noRail.clamp(Slot(RAIL, 1)))
         assertEquals(gear, p.clamp(gear))
+    }
+
+    private val withLive = FocusPolicy(topCount = 5, gridCount = 12, railCount = 3, liveCount = 4)
+
+    @Test
+    fun rightFromEndOfRowEntersLiveColumnAtLastUsedEntry() {
+        assertEquals(Slot(LIVE, 0), withLive.next(Slot(TOP, 4), RIGHT))
+        assertEquals(Slot(LIVE, 2), withLive.next(Slot(GRID, 9), RIGHT, lastLive = 2))
+        assertEquals(Slot(LIVE, 3), withLive.next(Slot(GRID, 11), RIGHT, lastLive = 3)) // short last row
+        assertEquals(Slot(GRID, 7), withLive.next(Slot(GRID, 6), RIGHT)) // mid-row: just the next tile
+    }
+
+    @Test
+    fun leftFromLiveColumnReturnsToTheSameTile() {
+        assertEquals(Slot(GRID, 9), withLive.next(Slot(LIVE, 1), LEFT, lastContent = Slot(GRID, 9)))
+        assertEquals(Slot(TOP, 0), withLive.next(Slot(LIVE, 1), LEFT))
+    }
+
+    @Test
+    fun liveColumnMovesUpAndDownWithoutWrapping() {
+        assertEquals(Slot(LIVE, 1), withLive.next(Slot(LIVE, 0), DOWN))
+        assertEquals(Slot(LIVE, 3), withLive.next(Slot(LIVE, 3), DOWN))
+        assertEquals(Slot(LIVE, 0), withLive.next(Slot(LIVE, 0), UP))
+        assertEquals(Slot(LIVE, 2), withLive.next(Slot(LIVE, 2), RIGHT))
+    }
+
+    @Test
+    fun withoutLiveColumnRowEndsStillStop() {
+        assertEquals(Slot(TOP, 4), p.next(Slot(TOP, 4), RIGHT))
+        assertEquals(Slot(LIVE, 3), withLive.clamp(Slot(LIVE, 9)))
+        assertEquals(Slot(TOP, 0), p.clamp(Slot(LIVE, 1)))
     }
 }

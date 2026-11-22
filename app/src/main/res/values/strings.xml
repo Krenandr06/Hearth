@@ -5,6 +5,8 @@
     <string name="input_fake">%1$s is a stand-in input (emulator)</string>
     <string name="input_connected">connected</string>
     <string name="inputs_heading">Inputs</string>
+    <string name="live_heading">Live TV</string>
+    <string name="live_failed">%1$s can\'t be opened</string>
     <string name="settings_live_tv">Live TV check</string>
     <string name="settings_live_tv_running">Checking…</string>
     <string name="settings_ok">OK</string>

@@ -19,7 +19,7 @@ data class SavedLayout(
 /** The home screen as shown: top row, grid (Settings tile is appended by the UI), and the hidden list. */
 data class Arranged(val top: List<AppEntry>, val grid: List<AppEntry>, val hidden: List<AppEntry>)
 
-enum class Section { TOP, GRID, RAIL, GEAR }
+enum class Section { TOP, GRID, RAIL, GEAR, LIVE }
 
 /** Pure layout rules: installed apps + saved choices -> what the home screen shows, and edits to the choices. */
 object HomeLayout {

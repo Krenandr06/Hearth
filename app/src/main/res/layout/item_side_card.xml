@@ -1,45 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One HDMI card: the input's name (and the connected device's name), with a connected/idle dot. -->
+<!-- A side-column card: frosted haze, its own title (and a line under it), and an optional connected dot. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginTop="6dp"
-    android:background="@drawable/rail_card_bg"
+    android:layout_marginTop="10dp"
+    android:background="@drawable/haze_card"
     android:focusable="true"
-    android:minHeight="44dp"
-    android:paddingStart="10dp"
-    android:paddingTop="6dp"
-    android:paddingEnd="8dp"
-    android:paddingBottom="6dp">
+    android:minHeight="48dp"
+    android:paddingStart="12dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="10dp"
+    android:paddingBottom="8dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center_vertical"
         android:layout_marginEnd="12dp"
-        android:duplicateParentState="true"
         android:orientation="vertical">
 
         <TextView
             android:id="@+id/name"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:duplicateParentState="true"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
-            android:singleLine="true"
-            android:textColor="@color/menu_item_text"
-            android:textSize="13sp" />
+            android:maxLines="2"
+            android:shadowColor="#66000000"
+            android:shadowRadius="3"
+            android:textColor="@color/text"
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/device"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:alpha="0.75"
-            android:duplicateParentState="true"
             android:ellipsize="end"
             android:maxLines="2"
-            android:textColor="@color/menu_item_text"
+            android:shadowColor="#66000000"
+            android:shadowRadius="3"
+            android:textColor="@color/text_dim"
             android:textSize="11sp" />
     </LinearLayout>
 

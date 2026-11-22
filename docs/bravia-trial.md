@@ -100,6 +100,9 @@ Check with the remote:
       state looks wrong.
 - [ ] Left from the first column → an input card; Select on the Switch's card shows the Switch full screen (Sony's
       player). Home brings Hearth back. Right returns to the tile you came from.
+- [ ] **Live TV column** (right): shows Live TV with "Cable/Antenna" under it, and Guide. Select Live TV: Sony's TV
+      app opens on the antenna and Home brings Hearth back. Select Guide: Sony's guide opens. Channel cards appear only
+      if the TV lets Hearth read the channel list (same answer as the Live TV check below).
 - [ ] Up from the top row → the gear next to the clock; Select opens Hearth settings → Open TV settings opens Sony's
       settings.
 - [ ] Memory: `adb -s $TV shell dumpsys meminfo com.ST.Hearth | grep "TOTAL PSS"` is under 60 MB (60000 K).

@@ -3,9 +3,11 @@
     <!-- TV-safe margins: 5% of 960x540 dp. -->
     <dimen name="safe_h">48dp</dimen>
     <dimen name="safe_v">27dp</dimen>
-    <!-- Inputs cards column (left), then the grid. content_start = safe_h + rail_width + gap. -->
-    <dimen name="rail_width">112dp</dimen>
-    <dimen name="content_start">178dp</dimen>
+    <!-- Side columns (HDMI left, Live TV right): close to the screen edge, then a gap to the apps.
+         content_side = side_margin + side_width + 14dp, used on both sides so the apps stay centred. -->
+    <dimen name="side_margin">20dp</dimen>
+    <dimen name="side_width">108dp</dimen>
+    <dimen name="content_side">142dp</dimen>
     <!-- Height of the top shelf above the top row. -->
     <dimen name="shelf_height">212dp</dimen>
     <!-- The band the background logo is centred in: from just below the top of the screen to the favourites row. -->
