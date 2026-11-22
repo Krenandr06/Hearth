@@ -89,6 +89,10 @@ object HomeLayout {
         return s.copy(hidden = s.hidden - pkg, order = s.order - pkg)
     }
 
+    /** [unhide] working on the saved layout alone (the settings page has no installed-app list). */
+    fun unhideSaved(saved: SavedLayout, pkg: String): SavedLayout =
+        saved.copy(hidden = saved.hidden - pkg, order = saved.order - pkg)
+
     /** Moves [pkg] by [delta] positions inside its own section, clamped to the section's ends. */
     fun move(arranged: Arranged, pkg: String, delta: Int): SavedLayout {
         val s = snapshot(arranged)

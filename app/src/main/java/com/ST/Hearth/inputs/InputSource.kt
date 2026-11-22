@@ -59,7 +59,7 @@ class InputSource(private val context: Context, private val onChange: (List<Hdmi
 
     /** Shows [input] full screen in the TV's own TV app. Returns false when nothing on the device can. */
     fun switchTo(input: HdmiInput): Boolean {
-        if (input.fake) return false
+        if (input.fake) return DevInputs.open(context, input)
         val intent = Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(input.id))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return try {

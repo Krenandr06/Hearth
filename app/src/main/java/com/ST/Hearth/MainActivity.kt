@@ -27,6 +27,7 @@ import com.ST.Hearth.model.MovePacing
 import com.ST.Hearth.model.SavedLayout
 import com.ST.Hearth.model.Section
 import com.ST.Hearth.model.Slot
+import com.ST.Hearth.settings.SettingsPanel
 import com.ST.Hearth.ui.BannerLoader
 import com.ST.Hearth.ui.HomeAdapter
 import com.ST.Hearth.ui.SceneView
@@ -52,6 +53,7 @@ class MainActivity : Activity() {
     private var sceneFront = 0
     private var scenePkg: String? = null
     private lateinit var menu: View
+    private lateinit var settings: SettingsPanel
     private lateinit var hint: TextView
 
     private var watcher: AutoCloseable? = null
@@ -70,7 +72,14 @@ class MainActivity : Activity() {
     private var movingPkg: String? = null
     private var pendingFocus: Slot? = null
     private var menuPkg: String? = null
-    private var settingsOpen = false
+    private var appsDirty = false
+    private var loadedOnce = false
+    /** The saved layout the screen was last built from; the settings page changing it triggers a rebuild. */
+    private var lastSaved: SavedLayout? = null
+    private var isResumedNow = false
+    /** Set when Select starts an app or input; turns into [returningFromApp] when Home comes back. */
+    private var leftForApp = false
+    private var returningFromApp = false
 
     // Select: tap launches, hold opens the menu.
     private var selectDown = false
@@ -121,6 +130,7 @@ class MainActivity : Activity() {
         }
         scenes = arrayOf(findViewById(R.id.sceneA), findViewById(R.id.sceneB))
         menu = findViewById(R.id.menu)
+        settings = SettingsPanel(this, store, onLayoutChanged = { reload(queryApps = false) }, onClosed = ::onSettingsClosed)
         hint = findViewById(R.id.hint)
 
         adapter = HomeAdapter(loader, shelfHeight, res.getDimensionPixelSize(R.dimen.section_gap), ::onItemFocused)
@@ -138,7 +148,10 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.menuHide).setOnClickListener { menuPkg?.let(::hide); closeMenu() }
         menu.setOnClickListener { closeMenu() }
 
-        watcher = source.watch { reload(queryApps = true) }
+        watcher = source.watch {
+            // While Home is hidden, just note it; the next return rebuilds once instead of on every change.
+            if (isResumedNow) reload(queryApps = true) else appsDirty = true
+        }
     }
 
     override fun onStart() {
@@ -151,14 +164,73 @@ class MainActivity : Activity() {
         super.onStop()
     }
 
+    override fun onRestart() {
+        super.onRestart()
+        returningFromApp = leftForApp
+        leftForApp = false
+    }
+
     override fun onResume() {
         super.onResume()
-        settingsOpen = false
-        reload(queryApps = true)
+        isResumedNow = true
+        // Only rebuild when something changed (the package watcher or the settings page). Re-querying apps and
+        // rebinding every tile on each return from an app made the return animation stutter.
+        val saved = store.load()
+        if (appsDirty || saved != lastSaved || !loadedOnce) {
+            appsDirty = false
+            loadedOnce = true
+            reload(queryApps = true)
+        }
+        if (returningFromApp) {
+            returningFromApp = false
+            settleIn()
+        }
+    }
+
+    // ---- transitions to and from apps (Apple TV style) ----
+
+    /** Select: the tile (or input card) gives a quick pop as the app zooms open from it. */
+    private fun popFocused(view: View?) {
+        view ?: return
+        view.animate().scaleX(view.scaleX * POP).scaleY(view.scaleY * POP).setDuration(POP_MS)
+            .setInterpolator(Motion.EASE).withLayer().start()
+    }
+
+    /**
+     * Back from an app or input: Home settles into place (a gentle zoom down from slightly larger, fading up),
+     * and the tile you left from eases back down to its focused size, as if the app shrank back into it.
+     */
+    private fun settleIn() {
+        val parts = listOf(list, findViewById(R.id.rail), corner)
+        val root = shelf
+        for (v in parts) {
+            v.animate().cancel()
+            v.pivotX = root.width / 2f - v.left
+            v.pivotY = root.height * 0.45f - v.top
+            v.alpha = 0f
+            v.scaleX = SETTLE_SCALE
+            v.scaleY = SETTLE_SCALE
+            v.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(SETTLE_MS).setInterpolator(Motion.EASE).withLayer().start()
+        }
+        root.scaleX = 1.03f
+        root.scaleY = 1.03f
+        root.animate().scaleX(1f).scaleY(1f).setDuration(SETTLE_MS + 80).setInterpolator(Motion.EASE).start()
+        // After the reload's rebind, start the focused tile a little large and let it settle.
+        list.post {
+            val frame = list.focusedChild?.findViewById<View>(R.id.frame)
+            val card = rail.focusedView()
+            for (v in listOfNotNull(frame, card)) {
+                val target = if (v === card) InputRail.FOCUS_SCALE else HomeAdapter.FOCUS_SCALE
+                v.scaleX = target * POP
+                v.scaleY = target * POP
+                v.animate().scaleX(target).scaleY(target).setDuration(SETTLE_MS + 120).setInterpolator(Motion.EASE).withLayer().start()
+            }
+        }
     }
 
     override fun onPause() {
         super.onPause()
+        isResumedNow = false
         cancelSelect()
     }
 
@@ -175,7 +247,7 @@ class MainActivity : Activity() {
         // Same test as AOSP Launcher3: we had window focus and weren't just brought to the front.
         val broughtToFront = intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT != 0
         val alreadyOnHome = hasWindowFocus() && !broughtToFront
-        if (intent.hasCategory(Intent.CATEGORY_HOME) && (alreadyOnHome || settingsOpen)) goToTop()
+        if (intent.hasCategory(Intent.CATEGORY_HOME) && alreadyOnHome) goToTop()
     }
 
     @Deprecated("Deprecated in Java")
@@ -192,15 +264,20 @@ class MainActivity : Activity() {
     private fun reload(queryApps: Boolean) {
         if (queryApps) installed = source.load()
         val saved = store.load()
+        lastSaved = saved
         arranged = HomeLayout.arrange(installed, saved)
         // Freeze the first-run (or just-reset) layout, so apps installed later go to the end of the grid.
-        if (!saved.initialized && installed.isNotEmpty()) store.save(HomeLayout.snapshot(arranged))
+        if (!saved.initialized && installed.isNotEmpty()) {
+            val snapshot = HomeLayout.snapshot(arranged)
+            store.save(snapshot)
+            lastSaved = snapshot
+        }
         rebuildPolicy()
         if (movingPkg != null && HomeLayout.sectionOf(arranged, movingPkg!!) == null) endMove()
         if (menuPkg != null && HomeLayout.sectionOf(arranged, menuPkg!!) == null) closeMenu()
         adapter.movingPkg = movingPkg
         adapter.submit(arranged)
-        if (!menu.isShown) focus(slotFor(focusKey))
+        if (!menu.isShown && !settings.isOpen) focus(slotFor(focusKey))
     }
 
     private fun rebuildPolicy() {
@@ -279,7 +356,7 @@ class MainActivity : Activity() {
 
     private fun onLayoutCompleted() {
         val slot = pendingFocus ?: return
-        if (menu.isShown) return
+        if (menu.isShown || settings.isOpen) return
         val pos = adapter.positionOf(slot)
         val view = list.findViewHolderForAdapterPosition(pos)?.itemView ?: return
         pendingFocus = null
@@ -288,6 +365,7 @@ class MainActivity : Activity() {
 
     private fun goToTop() {
         cancelSelect()
+        settings.close(animate = false)
         closeMenu()
         endMove()
         focusKey = FocusKey.First
@@ -301,10 +379,15 @@ class MainActivity : Activity() {
         val code = event.keyCode
         if (code == KeyEvent.KEYCODE_BACK) {
             if (event.action == KeyEvent.ACTION_UP) when {
+                settings.isOpen -> settings.close()
                 menu.isShown -> closeMenu()
                 movingPkg != null -> endMove()
             }
             return true // never leave Home with Back
+        }
+        if (settings.isOpen) {
+            if (code == KeyEvent.KEYCODE_MENU) return true
+            return super.dispatchKeyEvent(event) // normal focus movement and Select inside the panel
         }
         if (menu.isShown) return super.dispatchKeyEvent(event)
 
@@ -371,12 +454,14 @@ class MainActivity : Activity() {
 
     private fun activateFocused() {
         if (gear.isFocused) {
-            settingsOpen = true
-            startActivity(Intent(this, SettingsActivity::class.java))
+            openSettings()
             return
         }
         rail.input(rail.focusedIndex())?.let { input ->
+            popFocused(rail.focusedView())
+            leftForApp = true
             if (!inputs.switchTo(input)) {
+                leftForApp = false
                 val msg = if (input.fake) R.string.input_fake else R.string.input_failed
                 Toast.makeText(this, getString(msg, input.name), Toast.LENGTH_SHORT).show()
             }
@@ -386,13 +471,37 @@ class MainActivity : Activity() {
         when (val item = adapter.items.getOrNull(list.getChildAdapterPosition(child))) {
             is Item.App -> {
                 val frame = child.findViewById<View>(R.id.frame)
+                popFocused(frame)
+                leftForApp = true
                 if (!source.launch(item.app, frame)) {
+                    leftForApp = false
                     Toast.makeText(this, getString(R.string.launch_failed, item.app.label), Toast.LENGTH_SHORT).show()
                     reload(queryApps = true)
                 }
             }
             else -> Unit
         }
+    }
+
+    // ---- settings (an overlay in this window, so opening and closing it is as smooth as the menu) ----
+
+    private fun openSettings() {
+        setHomeFocusable(false)
+        settings.open(arranged.hidden.map { it.pkg to it.label })
+    }
+
+    private fun onSettingsClosed() {
+        setHomeFocusable(true)
+        focusKey = FocusKey.Gear
+        focus(Slot(Section.GEAR, 0))
+    }
+
+    /** While an overlay is open, keep focus inside it: tiles, input cards and the gear can't take it. */
+    private fun setHomeFocusable(focusable: Boolean) {
+        val mode = if (focusable) ViewGroup.FOCUS_AFTER_DESCENDANTS else ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        list.descendantFocusability = mode
+        (findViewById<ViewGroup>(R.id.rail)).descendantFocusability = mode
+        gear.isFocusable = focusable
     }
 
     // ---- menu & editing ----
@@ -578,6 +687,10 @@ class MainActivity : Activity() {
         const val COLUMNS = 5
         private const val HOLD_MS = 550L
         private const val DRIFT_MS = 600L
+        private const val POP = 1.08f
+        private const val POP_MS = 150L
+        private const val SETTLE_SCALE = 1.06f
+        private const val SETTLE_MS = 420L
         private const val SCENE_SETTLE_MS = 120L
         private const val REPEAT_GAP_MS = 90L
     }

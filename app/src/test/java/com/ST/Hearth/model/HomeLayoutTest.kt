@@ -146,4 +146,14 @@ class HomeLayoutTest {
         val back = HomeLayout.arrange(installed, saved)
         assertEquals(listOf(crackle.pkg, pluto.pkg, tubi.pkg), pkgs(back.grid))
     }
+
+    @Test
+    fun unhideSavedMatchesUnhide() {
+        val a = HomeLayout.arrange(installed, SavedLayout.EMPTY)
+        val hiddenSaved = HomeLayout.hide(a, crackle.pkg)
+        val viaSaved = HomeLayout.arrange(installed, HomeLayout.unhideSaved(hiddenSaved, crackle.pkg))
+        val viaArranged = HomeLayout.arrange(installed, HomeLayout.unhide(HomeLayout.arrange(installed, hiddenSaved), crackle.pkg))
+        assertEquals(pkgs(viaArranged.grid), pkgs(viaSaved.grid))
+        assertEquals(crackle, viaSaved.grid.last())
+    }
 }

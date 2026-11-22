@@ -23,6 +23,9 @@ Feedback from the first run on the BRAVIA (see proposal). The main specs already
    - Cards are 44 dp tall, 13 sp name, 11 sp device, 6% white fill. Focused cards are white with dark text and scale 1.06.
    - `content_start` = 48 + 112 + 18 = 178 dp.
 
+7. **Settings as an in-window overlay** (`SettingsPanel`, `settings_overlay.xml` included in `activity_main`). It was a translucent activity at first, but creating a window per open cost about 9 janky frames per open/close on the emulator; the overlay costs about 4. The overlay alpha fades the screen dark (300 ms), and the panel rises 18 dp from 0.97 scale with a 60 ms delay. Close reverses in 240 ms, and Home closes it instantly. While it's open, the list, rail and gear can't take focus.
+8. **App transitions**: on Select, the tile or card pops ×1.08 in 150 ms, and the app starts with `makeScaleUpAnimation` from the tile. `onRestart` marks a return. In `onResume`, the list, rail and clock/gear start at alpha 0 and ×1.06 (pivot at the screen centre) and ease to normal in 420 ms (`withLayer`). The background eases from ×1.03, and the focused tile or card from ×1.08 of its focused size. `onResume` reloads only when the package watcher flagged a change or the saved layout differs. Re-querying apps and rebinding on every return cost about 9 janky frames per cycle; launch and return now cost about 3, versus about 4 for Android's own window transition with no settle at all.
+
 ## Risks / Trade-offs
 
 - [A sharper hero means more memory] → one hero bitmap at a time plus a 3-entry cache; measure PSS on the emulator and the TV.

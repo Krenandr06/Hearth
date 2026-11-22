@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Debug builds only: stand-in for an HDMI input's picture on the emulator. -->
+    <application>
+        <activity
+            android:name=".inputs.DevInputActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Hearth" />
+    </application>
+</manifest>

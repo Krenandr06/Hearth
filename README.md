@@ -46,8 +46,10 @@ emulator. Crackle installs as-is, and Tubi's backup is missing its splits. `tool
 stand-in apps with the real package names, labels and banners. It reads the backup without changing it and writes to
 `build/standins/`. Never install the stand-ins on the TV.
 
-Debug builds show three stand-in HDMI inputs when the device has none (the emulator), so the inputs column can be
-tested. Selecting one just shows a toast. Release builds never show them.
+Debug builds show stand-in HDMI inputs when the device has none (the emulator): the same list the BRAVIA reports
+(HDMI 1 with "UBP-X700", HDMI 2, HDMI 3/ARC, HDMI 4). Selecting one opens a stand-in "picture" screen; Back or Home
+returns. Release builds never show them, so install the debug build (`app/build/outputs/apk/debug/app-debug.apk`) on
+the emulator to see the inputs.
 
 ## Make Hearth the home screen on the BRAVIA
 

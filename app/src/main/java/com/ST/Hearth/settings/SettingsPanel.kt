@@ -1,0 +1,171 @@
+package com.ST.Hearth.settings
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.provider.Settings
+import android.view.LayoutInflater
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import com.ST.Hearth.R
+import com.ST.Hearth.inputs.LiveTvProbe
+import com.ST.Hearth.model.HomeLayout
+import com.ST.Hearth.model.LayoutStore
+import com.ST.Hearth.ui.Motion
+
+/**
+ * Hearth's settings, drawn over Home inside the same window: Back, restore hidden apps, reset the layout,
+ * Live TV check, open the TV's Settings, version. Opening fades the screen dark and raises the glass panel;
+ * closing reverses it. No new window is created, so there's nothing to stutter.
+ */
+class SettingsPanel(
+    private val activity: Activity,
+    private val store: LayoutStore,
+    /** Called after the saved layout changed (unhide, reset), so Home can rebuild. */
+    private val onLayoutChanged: () -> Unit,
+    /** Called once the panel has closed, so Home can put focus back. */
+    private val onClosed: () -> Unit,
+) {
+    private val overlay: View = activity.findViewById(R.id.settingsOverlay)
+    private val panel: View = activity.findViewById(R.id.panel)
+    private val rows: LinearLayout = activity.findViewById(R.id.rows)
+    private val hidden = ArrayList<Pair<String, String>>()
+    private val density = activity.resources.displayMetrics.density
+
+    val isOpen: Boolean get() = overlay.visibility == View.VISIBLE
+
+    init {
+        activity.findViewById<View>(R.id.back).setOnClickListener { close() }
+        val version = runCatching { activity.packageManager.getPackageInfo(activity.packageName, 0).versionName }.getOrNull() ?: "?"
+        activity.findViewById<TextView>(R.id.version).text = activity.getString(R.string.settings_version, version)
+    }
+
+    /** Opens with the current hidden apps as (package, label); Home already knows them, so nothing is queried. */
+    fun open(hiddenApps: List<Pair<String, String>>) {
+        if (isOpen) return
+        hidden.clear()
+        hidden += hiddenApps
+        build(focusIndex = 0)
+        overlay.animate().cancel()
+        panel.animate().cancel()
+        overlay.alpha = 0f
+        overlay.visibility = View.VISIBLE
+        overlay.animate().alpha(1f).setDuration(OPEN_MS).setInterpolator(Motion.EASE).start()
+        panel.alpha = 0f
+        panel.scaleX = 0.97f
+        panel.scaleY = 0.97f
+        panel.translationY = 18 * density
+        panel.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+            .setStartDelay(60).setDuration(OPEN_MS + 40).setInterpolator(Motion.EASE).start()
+    }
+
+    /** Fades the panel and the dark away; [animate] false closes instantly (e.g. Home pressed). */
+    fun close(animate: Boolean = true) {
+        if (!isOpen) return
+        overlay.animate().cancel()
+        panel.animate().cancel()
+        if (!animate) {
+            overlay.visibility = View.GONE
+            onClosed()
+            return
+        }
+        panel.animate().alpha(0f).translationY(10 * density).scaleX(0.98f).scaleY(0.98f)
+            .setStartDelay(0).setDuration(CLOSE_MS).setInterpolator(Motion.EASE).start()
+        overlay.animate().alpha(0f).setDuration(CLOSE_MS).setInterpolator(Motion.EASE)
+            .withEndAction { overlay.visibility = View.GONE }.start()
+        onClosed()
+    }
+
+    private fun build(focusIndex: Int) {
+        rows.removeAllViews()
+        header(activity.getString(R.string.settings_hidden))
+        if (hidden.isEmpty()) {
+            note(activity.getString(R.string.settings_hidden_none))
+        } else {
+            for ((pkg, label) in hidden.toList()) {
+                row(activity.getString(R.string.settings_show, label)) {
+                    val idx = focusableRows().indexOf(it)
+                    store.save(HomeLayout.unhideSaved(store.load(), pkg))
+                    hidden.removeAll { h -> h.first == pkg }
+                    onLayoutChanged()
+                    build(focusIndex = idx)
+                }
+            }
+        }
+        header(null)
+        row(activity.getString(R.string.settings_reset)) { confirmReset() }
+        row(activity.getString(R.string.settings_live_tv)) { runLiveTvCheck() }
+        row(activity.getString(R.string.settings_tv)) {
+            try {
+                activity.startActivity(Intent(Settings.ACTION_SETTINGS))
+            } catch (_: Exception) {
+                Toast.makeText(activity, R.string.settings_tv_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+        val focusables = focusableRows()
+        (focusables.getOrNull(focusIndex.coerceAtMost(focusables.size - 1)) ?: focusables.firstOrNull())?.requestFocus()
+    }
+
+    /** Read-only: lists tuner inputs and readable channels (see LiveTvProbe). Runs off the main thread. */
+    private fun runLiveTvCheck() {
+        val dialog = AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(R.string.settings_live_tv)
+            .setMessage(R.string.settings_live_tv_running)
+            .setPositiveButton(R.string.settings_ok, null)
+            .show()
+        val app = activity.applicationContext
+        Thread {
+            val result = LiveTvProbe.run(app)
+            activity.runOnUiThread { if (!activity.isFinishing && dialog.isShowing) dialog.setMessage(result) }
+        }.start()
+    }
+
+    private fun confirmReset() {
+        AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setMessage(R.string.settings_reset_confirm)
+            .setPositiveButton(R.string.settings_reset_ok) { _, _ ->
+                store.reset()
+                hidden.clear()
+                onLayoutChanged()
+                build(focusIndex = 0)
+            }
+            .setNegativeButton(R.string.settings_cancel, null)
+            .show()
+    }
+
+    private fun focusableRows(): List<View> = (0 until rows.childCount).map { rows.getChildAt(it) }.filter { it.isFocusable }
+
+    private fun header(text: String?) {
+        rows.addView(TextView(activity).apply {
+            setTextColor(activity.getColor(R.color.text_dim))
+            textSize = 14f
+            setPadding(dp(20), dp(24), dp(20), dp(6))
+            this.text = text.orEmpty()
+        })
+    }
+
+    private fun note(text: String) {
+        rows.addView(TextView(activity).apply {
+            setTextColor(activity.getColor(R.color.text_dim))
+            textSize = 17f
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+            this.text = text
+        })
+    }
+
+    private fun row(text: String, onClick: (View) -> Unit) {
+        val v = LayoutInflater.from(activity).inflate(R.layout.settings_row, rows, false) as TextView
+        v.text = text
+        v.setOnClickListener(onClick)
+        rows.addView(v)
+    }
+
+    private fun dp(v: Int) = (v * density).toInt()
+
+    private companion object {
+        const val OPEN_MS = 300L
+        const val CLOSE_MS = 240L
+    }
+}

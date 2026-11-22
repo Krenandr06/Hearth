@@ -23,3 +23,16 @@ The focused app's banner SHALL be the background, edge to edge (Apple TV style),
 #### Scenario: No seams
 - **WHEN** any app is focused, and while the background drifts or scrolls
 - **THEN** no edge, box or border of the artwork is visible anywhere on screen
+
+## ADDED Requirements
+
+### Requirement: Transitions to and from apps
+Opening an app or input from Hearth SHALL begin with the selected tile (or input card) giving a short pop as the app zooms open from it. Returning to Hearth from an app or input SHALL settle the home screen into place (fading up from slightly larger over about 400 ms), with the tile the viewer left from easing back to its focused size. Returning SHALL NOT rebuild the home screen unless an app was installed, removed or changed, or the layout changed, so the transition stays smooth.
+
+#### Scenario: Back from an app
+- **WHEN** the viewer opens Netflix from its tile and then presses Home
+- **THEN** the home screen settles in and the Netflix tile, still focused, eases from slightly larger back to its focused size
+
+#### Scenario: Nothing changed
+- **WHEN** the viewer returns from an app and no app was installed or removed meanwhile
+- **THEN** the tiles are not reloaded or rebound

@@ -22,6 +22,8 @@ class InputRail(
 
     fun input(index: Int): HdmiInput? = inputs.getOrNull(index)
 
+    fun focusedView(): View? = (0 until list.childCount).map { list.getChildAt(it) }.firstOrNull { it.isFocused }
+
     fun focusedIndex(): Int = (0 until list.childCount).firstOrNull { list.getChildAt(it).isFocused } ?: -1
 
     fun focus(index: Int) {
@@ -60,7 +62,7 @@ class InputRail(
         v.contentDescription = input.name + (input.device?.let { ", $it" } ?: "") + state
     }
 
-    private companion object {
+    companion object {
         const val FOCUS_SCALE = 1.06f
     }
 }

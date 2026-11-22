@@ -15,6 +15,7 @@
     <string name="menu_hide">Hide</string>
     <string name="moving_hint">Use the arrows to move %1$s, then press Select</string>
     <string name="settings_title">Hearth</string>
+    <string name="settings_back">Back</string>
     <string name="settings_hidden">Hidden apps</string>
     <string name="settings_hidden_none">No hidden apps</string>
     <string name="settings_show">Show %1$s</string>

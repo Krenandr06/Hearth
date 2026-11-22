@@ -141,6 +141,8 @@
         android:textSize="15sp"
         android:visibility="gone" />
 
+    <include layout="@layout/settings_overlay" />
+
     <!-- Hold-Select menu for one tile. -->
     <FrameLayout
         android:id="@+id/menu"

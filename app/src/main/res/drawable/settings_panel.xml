@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings panel: darker glass than the inputs sidebar so text reads over any background. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape><solid android:color="#E61A1D26" /><corners android:radius="26dp" /></shape>
+    </item>
+    <item>
+        <shape>
+            <gradient android:angle="270" android:startColor="#14FFFFFF" android:endColor="#03FFFFFF" />
+            <corners android:radius="26dp" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <solid android:color="#00000000" />
+            <stroke android:width="1dp" android:color="#33FFFFFF" />
+            <corners android:radius="26dp" />
+        </shape>
+    </item>
+</layer-list>
