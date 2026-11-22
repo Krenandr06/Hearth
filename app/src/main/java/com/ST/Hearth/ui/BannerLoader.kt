@@ -36,7 +36,7 @@ class BannerLoader(context: Context, private val tileW: Int, private val tileH: 
     fun cached(pkg: String): Art? = cache.get(pkg)
 
     /** Large, sharp artwork for the shelf: only the few most recently focused apps are kept. */
-    private val heroes = LruCache<String, Bitmap>(3)
+    private val heroes = LruCache<String, Bitmap>(3) // about 0.9 MB each
     private val heroPending = HashMap<String, MutableList<(Bitmap) -> Unit>>()
 
     fun cachedHero(pkg: String): Bitmap? = heroes.get(pkg)
@@ -62,7 +62,7 @@ class BannerLoader(context: Context, private val tileW: Int, private val tileH: 
         val cn = ComponentName(app.pkg, app.activity)
         val banner: Drawable? = runCatching { pm.getActivityBanner(cn) }.getOrNull()
             ?: runCatching { pm.getApplicationBanner(app.pkg) }.getOrNull()
-        if (banner != null) return render(banner, w, h)
+        if (banner != null) return Feather.apply(render(banner, w, h))
         val icon: Drawable = runCatching { pm.getActivityIcon(cn) }.getOrNull()
             ?: runCatching { pm.getApplicationIcon(app.pkg) }.getOrNull()
             ?: pm.defaultActivityIcon
@@ -71,10 +71,10 @@ class BannerLoader(context: Context, private val tileW: Int, private val tileH: 
         val sample = render(icon, 12, 12)
         canvas.drawColor(TileColor.from(sample(sample)))
         sample.recycle()
-        val size = h / 2
+        val size = h * 2 / 5
         icon.setBounds((w - size) / 2, (h - size) / 2, (w + size) / 2, (h + size) / 2)
         icon.draw(canvas)
-        return bmp
+        return Feather.apply(bmp)
     }
 
     /** Delivers [app]'s art on the main thread: immediately if cached, otherwise once decoded. */

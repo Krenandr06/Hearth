@@ -32,13 +32,13 @@
             android:background="@drawable/shelf_fade" />
     </FrameLayout>
 
-    <!-- Top shelf: the focused app's banner, sharp, above the top row. Moves with the page when it scrolls. -->
+    <!-- The focused app's logo, large and part of the background: no card; its edges are faded (baked into the
+         bitmap) so it bleeds into the blurred colour behind. Drifts up and fades as the page scrolls. -->
     <FrameLayout
         android:id="@+id/heroArea"
         android:layout_width="match_parent"
         android:layout_height="@dimen/hero_area_height"
         android:layout_marginStart="@dimen/content_start"
-        android:layout_marginTop="@dimen/safe_v"
         android:layout_marginEnd="@dimen/safe_h"
         android:clipChildren="false">
 
@@ -46,9 +46,7 @@
             android:id="@+id/heroA"
             android:layout_width="@dimen/hero_width"
             android:layout_height="@dimen/hero_height"
-            android:layout_gravity="center"
-            android:background="@drawable/tile_placeholder"
-            android:elevation="16dp"
+            android:layout_gravity="top|center_horizontal"
             android:importantForAccessibility="no"
             android:scaleType="centerCrop" />
 
@@ -56,10 +54,8 @@
             android:id="@+id/heroB"
             android:layout_width="@dimen/hero_width"
             android:layout_height="@dimen/hero_height"
-            android:layout_gravity="center"
+            android:layout_gravity="top|center_horizontal"
             android:alpha="0"
-            android:background="@drawable/tile_placeholder"
-            android:elevation="16dp"
             android:importantForAccessibility="no"
             android:scaleType="centerCrop" />
     </FrameLayout>

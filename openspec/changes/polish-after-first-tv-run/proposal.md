@@ -10,7 +10,7 @@ The first run on the BRAVIA felt good, and also showed what to improve. On the S
 - **Focused app more pronounced**: a bigger lift (about 18%), a deeper shadow, a thin white ring around the tile, and a bolder name.
 - **Smoother, slightly slower motion**: focus, labels, backdrop, input cards, menus and scrolling each take about 100 ms longer, with an ease-out curve and no snapping.
 - **Top row stands apart**: it sits higher, with a clear gap before the rest of the apps.
-- **Logo in the shelf, colour in the background**: the focused app's banner is shown sharp and large in the top shelf. A blurred copy of its colours bleeds into the whole background, the way Apple TV does.
+- **Logo as the background**: the focused app's banner is drawn large and sharp across the top as part of the background, with no card. Its edges fade into a blurred copy of its colours that fills the whole screen, the way Apple TV does. (Revised after review: it was first a card in the shelf.)
 - **Inputs as a slim glass sidebar**: the full height of the screen, translucent with a light edge, holding small labelled cards. It's narrower, so the app tiles get a little room back.
 - Seven apps were removed from the TV on request (logged in `docs/tv-changes.md`). There's no code change for that.
 

@@ -10,7 +10,7 @@ The focused tile SHALL scale up by about 18 percent with a deep soft shadow and 
 - **THEN** YouTube settles back to normal size and loses its ring and label while Netflix lifts, gains the ring, and shows "Netflix"
 
 ### Requirement: Top shelf backdrop
-The top shelf SHALL show the focused app's banner sharp and large, so its logo is clearly readable. A blurred copy of the same artwork SHALL fill the whole background behind the screen, so the app's colours bleed into it, darkening towards the bottom so the tiles stay readable. Both SHALL cross-fade (about 350 ms) when focus changes.
+The focused app's banner SHALL be part of the background: drawn large and sharp across the top, above the top row, with no card, frame or shadow, so its logo is prominent. Its edges SHALL fade softly into a blurred copy of the same artwork that fills the whole background, so the logo's colours bleed into the rest of the screen, darkening towards the bottom so the tiles stay readable. Both SHALL cross-fade (about 350 ms) when focus changes. The logo SHALL drift up and fade out as the grid scrolls into view.
 
 #### Scenario: Backdrop follows focus
 - **WHEN** focus moves from Netflix to Spotify

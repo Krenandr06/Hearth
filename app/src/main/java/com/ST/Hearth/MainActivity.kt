@@ -130,14 +130,6 @@ class MainActivity : Activity() {
         backdrops = arrayOf(findViewById(R.id.backdropA), findViewById(R.id.backdropB))
         heroArea = findViewById(R.id.heroArea)
         heroes = arrayOf(findViewById(R.id.heroA), findViewById(R.id.heroB))
-        val heroRadius = 16 * res.displayMetrics.density
-        heroes.forEach { hv ->
-            hv.outlineProvider = object : android.view.ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: android.graphics.Outline) =
-                    outline.setRoundRect(0, 0, view.width, view.height, heroRadius)
-            }
-            hv.clipToOutline = true
-        }
         menu = findViewById(R.id.menu)
         hint = findViewById(R.id.hint)
 
@@ -486,9 +478,9 @@ class MainActivity : Activity() {
     private fun showHero(app: AppEntry) {
         if (heroPkg == app.pkg) return
         heroPkg = app.pkg
-        val w = resources.getDimensionPixelSize(R.dimen.hero_width)
-        val h = resources.getDimensionPixelSize(R.dimen.hero_height)
-        loader.loadHero(app, w, h) { bmp ->
+        // Decode at a TV banner's own size (320x180 dp at xhdpi): more pixels add no detail, only memory and
+        // texture-upload time on every focus change. The view scales it up; the feathered edges hide softness.
+        loader.loadHero(app, HERO_DECODE_W, HERO_DECODE_H) { bmp ->
             if (heroPkg != app.pkg) return@loadHero
             val next = heroes[1 - heroFront]
             val prev = heroes[heroFront]
@@ -529,8 +521,9 @@ class MainActivity : Activity() {
         val progress = if (first == null) 1f else ((list.paddingTop - first.top).toFloat() / shelfHeight).coerceIn(0f, 1f)
         // The colour stays behind everything (dimming a little); the sharp logo scrolls away with the page.
         shelf.alpha = 1f - 0.45f * progress
-        heroArea.translationY = if (first == null) -shelfHeight.toFloat() else (first.top - list.paddingTop).toFloat()
-        heroArea.alpha = 1f - progress
+        // The logo is background: it drifts up at half the scroll speed and fades out as the grid comes up.
+        heroArea.translationY = if (first == null) -shelfHeight / 2f else (first.top - list.paddingTop) / 2f
+        heroArea.alpha = (1f - 1.3f * progress).coerceAtLeast(0f)
         // Clock and gear belong to the shelf: they fade out before grid rows can scroll under them.
         corner.alpha = (1f - 2.5f * progress).coerceAtLeast(0f)
     }
@@ -565,6 +558,8 @@ class MainActivity : Activity() {
     companion object {
         const val COLUMNS = 5
         private const val HOLD_MS = 550L
+        private const val HERO_DECODE_W = 640
+        private const val HERO_DECODE_H = 360
         private const val REPEAT_GAP_MS = 90L
     }
 }
