@@ -7,7 +7,7 @@ Keeps Hearth provably local-only and light enough for a 2 GB, 32-bit Android TV 
 ## Requirements
 
 ### Requirement: No network and no extra permissions
-Hearth's merged manifest SHALL request no permissions other than its own internal ones. In particular it SHALL NOT request `INTERNET`, `WRITE_SECURE_SETTINGS`, location, `QUERY_ALL_PACKAGES`, or declare a notification listener or accessibility service. The project's check task SHALL fail when this is violated.
+Hearth's merged manifest SHALL request no permissions except `com.android.providers.tv.permission.READ_EPG_DATA` (read-only channel listing for the Live TV check). In particular it SHALL NOT request `INTERNET`, `WRITE_SECURE_SETTINGS`, location, `QUERY_ALL_PACKAGES`, `ACCESS_ALL_EPG_DATA`, or declare a notification listener or accessibility service. The project's check task SHALL fail when this is violated.
 
 #### Scenario: A dependency adds INTERNET
 - **WHEN** a library merged into the app adds `android.permission.INTERNET`
@@ -15,7 +15,7 @@ Hearth's merged manifest SHALL request no permissions other than its own interna
 
 #### Scenario: Clean build
 - **WHEN** `./gradlew check` runs on the unchanged project
-- **THEN** the permission check passes
+- **THEN** the permission check passes, and the only requested permission is `READ_EPG_DATA`
 
 ### Requirement: Runs on Android 9 and 32-bit ARM
 Hearth SHALL install and run on Android 9 (API 28) and later, and the APK SHALL contain no native libraries, so it runs on `armeabi-v7a`-only devices.

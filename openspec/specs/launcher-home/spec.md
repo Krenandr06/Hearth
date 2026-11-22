@@ -39,13 +39,6 @@ The home screen SHALL show a top row of up to 5 favourite apps above a grid of a
 - **WHEN** the top row already holds 5 apps
 - **THEN** a sixth app cannot be added to it
 
-### Requirement: Settings tile is always present
-The grid SHALL end with a Settings tile that cannot be hidden or moved into the top row.
-
-#### Scenario: Settings tile survives hiding everything
-- **WHEN** the viewer has hidden every app
-- **THEN** the Settings tile is still shown and focusable
-
 ### Requirement: Launching apps
 Selecting an app tile SHALL start that app's TV-launcher entry, or its regular launcher entry if it has no TV entry. If neither can start, Hearth SHALL stay on the home screen and show a short message.
 
@@ -71,3 +64,10 @@ Hearth SHALL reflect app installs, removals, updates, and enable/disable changes
 #### Scenario: App removed
 - **WHEN** an app is uninstalled or disabled
 - **THEN** it disappears from the home screen, and from the top row if it was there
+
+### Requirement: Settings icon is always present
+The top-right corner SHALL show a settings (gear) icon to the right of the clock. It SHALL always be shown and focusable, even when every app is hidden.
+
+#### Scenario: Everything hidden
+- **WHEN** the viewer has hidden every app
+- **THEN** the gear icon is still shown and has focus
