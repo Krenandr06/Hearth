@@ -11,7 +11,8 @@ data class CardItem(val key: String, val title: String, val subtitle: String?, v
 
 /**
  * A column of frosted "haze" cards beside the apps: HDMI inputs on the left, Live TV on the right ([mirror]).
- * Cards rest angled in perspective, turned toward the apps, and swing flat (and lift and brighten) when focused.
+ * Cards rest angled in perspective like Stage Manager windows: pivoting on the outer edge, the inner edge (toward
+ * the apps) pushed back. The focused card swings flat, lifts and brightens.
  */
 class SideColumn(
     private val host: ViewGroup,
@@ -47,7 +48,7 @@ class SideColumn(
             val inflater = LayoutInflater.from(host.context)
             items.forEachIndexed { i, _ ->
                 val v = inflater.inflate(R.layout.item_side_card, list, false)
-                v.cameraDistance = 4200 * density // enough perspective to read as angled, not a fisheye
+                v.cameraDistance = 2400 * density // close camera: real depth, like Stage Manager
                 rest(v, animate = false)
                 v.setOnFocusChangeListener { card, has ->
                     if (has) lift(card) else rest(card, animate = true)
@@ -92,7 +93,8 @@ class SideColumn(
 
     companion object {
         const val FOCUS_SCALE = 1.06f
-        const val REST_ANGLE = 30f
+        /** Resting tilt about the outer edge, so the inner edge (toward the apps) recedes. */
+        const val REST_ANGLE = 42f
         const val REST_ALPHA = 0.82f
     }
 }

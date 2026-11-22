@@ -39,6 +39,7 @@ import com.ST.Hearth.ui.CardItem
 import com.ST.Hearth.ui.SideColumn
 import com.ST.Hearth.ui.Item
 import com.ST.Hearth.ui.Motion
+import com.ST.Hearth.ui.Press
 
 class MainActivity : Activity() {
 
@@ -93,8 +94,11 @@ class MainActivity : Activity() {
     // Select: tap launches, hold opens the menu.
     private var selectDown = false
     private var selectHeld = false
+    private var pressed: View? = null
     private val holdSelect = Runnable {
         selectHeld = true
+        pressed?.let { Press.release(it) }
+        pressed = null
         openMenuForFocused()
     }
     private var lastRepeatMove = 0L
@@ -203,13 +207,6 @@ class MainActivity : Activity() {
     }
 
     // ---- transitions to and from apps (Apple TV style) ----
-
-    /** Select: the tile (or input card) gives a quick pop as the app zooms open from it. */
-    private fun popFocused(view: View?) {
-        view ?: return
-        view.animate().scaleX(view.scaleX * POP).scaleY(view.scaleY * POP).setDuration(POP_MS)
-            .setInterpolator(Motion.EASE).withLayer().start()
-    }
 
     /**
      * Back from an app or input: Home settles into place (a gentle zoom down from slightly larger, fading up),
@@ -446,6 +443,7 @@ class MainActivity : Activity() {
             KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) {
                 selectDown = true
                 selectHeld = false
+                pressed = pressTarget()?.also { Press.pressIn(it) }
                 if (movingPkg == null) main.postDelayed(holdSelect, HOLD_MS)
             } else if (event.isLongPress && selectDown && !selectHeld && movingPkg == null) {
                 // Some remotes flag the long press themselves; don't wait for our own timer.
@@ -455,6 +453,8 @@ class MainActivity : Activity() {
             KeyEvent.ACTION_UP -> {
                 val wasHeld = selectHeld
                 val wasDown = selectDown
+                pressed?.let { Press.release(it) }
+                pressed = null
                 cancelSelect()
                 when {
                     movingPkg != null -> endMove()
@@ -463,6 +463,14 @@ class MainActivity : Activity() {
             }
         }
         return true
+    }
+
+    /** What Select presses in: the focused tile's artwork, side card, or the gear. */
+    private fun pressTarget(): View? = when {
+        gear.isFocused -> gear
+        rail.focusedView() != null -> rail.focusedView()
+        liveColumn.focusedView() != null -> liveColumn.focusedView()
+        else -> list.focusedChild?.findViewById(R.id.frame)
     }
 
     private fun cancelSelect() {
@@ -477,7 +485,6 @@ class MainActivity : Activity() {
             return
         }
         liveItems.getOrNull(liveColumn.focusedIndex())?.let { item ->
-            popFocused(liveColumn.focusedView())
             leftForApp = true
             if (!live.open(item)) {
                 leftForApp = false
@@ -486,7 +493,6 @@ class MainActivity : Activity() {
             return
         }
         hdmi.getOrNull(rail.focusedIndex())?.let { input ->
-            popFocused(rail.focusedView())
             leftForApp = true
             if (!inputs.switchTo(input)) {
                 leftForApp = false
@@ -499,7 +505,6 @@ class MainActivity : Activity() {
         when (val item = adapter.items.getOrNull(list.getChildAdapterPosition(child))) {
             is Item.App -> {
                 val frame = child.findViewById<View>(R.id.frame)
-                popFocused(frame)
                 leftForApp = true
                 if (!source.launch(item.app, frame)) {
                     leftForApp = false
