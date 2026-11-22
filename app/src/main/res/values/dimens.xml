@@ -8,6 +8,8 @@
     <dimen name="side_margin">20dp</dimen>
     <dimen name="side_width">108dp</dimen>
     <dimen name="content_side">142dp</dimen>
+    <!-- Top offset for side columns to align with top row of apps (safe_v + shelf_height - heading offset). -->
+    <dimen name="side_top_margin">213dp</dimen>
     <!-- Height of the top shelf above the top row. -->
     <dimen name="shelf_height">212dp</dimen>
     <!-- The band the background logo is centred in: from just below the top of the screen to the favourites row. -->

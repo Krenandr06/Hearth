@@ -52,4 +52,11 @@ class InputRulesTest {
         assertEquals(Int.MAX_VALUE, InputRules.portNumber(null))
         assertEquals(4, InputRules.portNumber("HDMI 4/ARC"))
     }
+
+    @Test
+    fun rawPortWithoutConnectedChildIsNotConnected() {
+        val rawPort = port(1, connected = true)
+        val built = InputRules.build(listOf(rawPort)).single()
+        assertFalse(built.connected)
+    }
 }

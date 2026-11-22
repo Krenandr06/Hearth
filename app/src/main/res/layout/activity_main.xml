@@ -90,13 +90,13 @@
     <LinearLayout
         android:id="@+id/rail"
         android:layout_width="@dimen/side_width"
-        android:layout_height="match_parent"
-        android:layout_gravity="start"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
         android:layout_marginStart="@dimen/side_margin"
+        android:layout_marginTop="@dimen/side_top_margin"
         android:layout_marginEnd="@dimen/side_margin"
         android:clipChildren="false"
         android:clipToPadding="false"
-        android:gravity="center_vertical"
         android:orientation="vertical"
         android:visibility="gone">
 
@@ -128,13 +128,13 @@
     <LinearLayout
         android:id="@+id/live"
         android:layout_width="@dimen/side_width"
-        android:layout_height="match_parent"
-        android:layout_gravity="end"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
         android:layout_marginStart="@dimen/side_margin"
+        android:layout_marginTop="@dimen/side_top_margin"
         android:layout_marginEnd="@dimen/side_margin"
         android:clipChildren="false"
         android:clipToPadding="false"
-        android:gravity="center_vertical"
         android:orientation="vertical"
         android:visibility="gone">
 

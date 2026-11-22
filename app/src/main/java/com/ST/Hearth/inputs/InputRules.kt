@@ -36,7 +36,7 @@ object InputRules {
                 val kids = children[port.id].orEmpty()
                 val name = port.customLabel.clean() ?: port.label.clean() ?: "HDMI"
                 val device = kids.firstNotNullOfOrNull { it.customLabel.clean() ?: it.label.clean() }?.takeIf { it != name }
-                HdmiInput(port.id, name, device, port.connected || kids.any { it.connected })
+                HdmiInput(port.id, name, device, kids.any { it.connected })
             }
             .toList()
     }

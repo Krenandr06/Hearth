@@ -11,9 +11,9 @@ import android.content.Intent
 object DevInputs {
     fun list(): List<HdmiInput> = listOf(
         HdmiInput("dev/HW1", "HDMI 1", "UBP-X700", connected = true, fake = true),
-        HdmiInput("dev/HW2", "HDMI 2", null, connected = true, fake = true),
-        HdmiInput("dev/HW3", "HDMI 3/ARC", null, connected = true, fake = true),
-        HdmiInput("dev/HW4", "HDMI 4", null, connected = true, fake = true),
+        HdmiInput("dev/HW2", "HDMI 2", null, connected = false, fake = true),
+        HdmiInput("dev/HW3", "HDMI 3/ARC", null, connected = false, fake = true),
+        HdmiInput("dev/HW4", "HDMI 4", null, connected = false, fake = true),
     )
 
     /** Shows a stand-in for the input's picture. Returns true when it handled [input]. */

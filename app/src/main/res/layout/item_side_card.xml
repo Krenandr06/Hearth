@@ -48,5 +48,5 @@
         android:layout_width="8dp"
         android:layout_height="8dp"
         android:layout_gravity="end|center_vertical"
-        android:background="@drawable/dot_off" />
+        android:visibility="gone" />
 </FrameLayout>

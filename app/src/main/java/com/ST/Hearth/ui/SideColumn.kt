@@ -77,7 +77,7 @@ class SideColumn(
     /** Focused: swings flat, lifts a little and brightens. */
     private fun lift(v: View) {
         v.animate().rotationY(0f).scaleX(FOCUS_SCALE).scaleY(FOCUS_SCALE).alpha(1f).translationZ(8 * density)
-            .setDuration(Motion.CARD_MS + 60).setInterpolator(Motion.EASE).start()
+            .setDuration(Motion.CARD_MS + 30).setInterpolator(Motion.EASE).start()
     }
 
     private fun bind(v: View, item: CardItem) {
@@ -86,15 +86,16 @@ class SideColumn(
         sub.text = item.subtitle.orEmpty()
         sub.visibility = if (item.subtitle == null) View.GONE else View.VISIBLE
         val dot = v.findViewById<View>(R.id.dot)
-        dot.visibility = if (item.dot == null) View.GONE else View.VISIBLE
-        if (item.dot != null) dot.setBackgroundResource(if (item.dot) R.drawable.dot_on else R.drawable.dot_off)
+        val active = item.dot == true
+        dot.visibility = if (active) View.VISIBLE else View.GONE
+        if (active) dot.setBackgroundResource(R.drawable.dot_on)
         v.contentDescription = item.description ?: listOfNotNull(item.title, item.subtitle).joinToString(", ")
     }
 
     companion object {
         const val FOCUS_SCALE = 1.06f
         /** Resting tilt about the outer edge, so the inner edge (toward the apps) recedes. */
-        const val REST_ANGLE = 25f
-        const val REST_ALPHA = 0.82f
+        const val REST_ANGLE = 20f
+        const val REST_ALPHA = 0.9f
     }
 }

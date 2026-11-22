@@ -115,8 +115,8 @@ class HomeAdapter(
         }
 
         private fun spring(property: DynamicAnimation.ViewProperty) = SpringAnimation(frame, property).apply {
-            // Softer than before: settles in about 280 ms with no visible overshoot.
-            spring = SpringForce().setStiffness(500f).setDampingRatio(0.9f)
+            // Snappy response: stiffness 1200f with 0.8f damping.
+            spring = SpringForce().setStiffness(1200f).setDampingRatio(0.8f)
         }
 
         fun bindApp(item: Item.App) {
@@ -202,6 +202,6 @@ class HomeAdapter(
         const val TYPE_SPACE = 0
         const val TYPE_TILE = 1
         const val FOCUS_SCALE = 1.18f
-        const val LABEL_MS = 250L
+        const val LABEL_MS = 150L
     }
 }
