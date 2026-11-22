@@ -31,7 +31,6 @@ import com.ST.Hearth.model.Slot
 import com.ST.Hearth.settings.SettingsPanel
 import com.ST.Hearth.ui.BannerLoader
 import com.ST.Hearth.ui.HomeAdapter
-import com.ST.Hearth.ui.SceneView
 import com.ST.Hearth.ui.HomeLayoutManager
 import com.ST.Hearth.inputs.HdmiInput
 import com.ST.Hearth.live.LiveItem
@@ -41,6 +40,7 @@ import com.ST.Hearth.ui.SideColumn
 import com.ST.Hearth.ui.Item
 import com.ST.Hearth.ui.Motion
 import com.ST.Hearth.ui.Press
+import com.ST.Hearth.ui.TileColor
 
 class MainActivity : Activity() {
 
@@ -59,15 +59,18 @@ class MainActivity : Activity() {
     private var hdmi: List<HdmiInput> = emptyList()
     private var liveItems: List<LiveItem> = emptyList()
     private lateinit var inputs: InputSource
-    private lateinit var scenes: Array<SceneView>
-    private var sceneFront = 0
-    private var scenePkg: String? = null
+    private lateinit var hearth: com.ST.Hearth.ui.HearthView
     private lateinit var menu: View
     private lateinit var settings: SettingsPanel
     private lateinit var hint: TextView
     private lateinit var dim: View
     private val goDim = Runnable {
-        dim.animate().alpha(DIM_ALPHA).setDuration(DIM_FADE_MS).setInterpolator(Motion.EASE).start()
+        // A veil composited on the GPU only while it fades; once dim, the background stops redrawing altogether.
+        dim.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        dim.animate().alpha(DIM_ALPHA).setDuration(DIM_FADE_MS).setInterpolator(Motion.EASE).withEndAction {
+            dim.setLayerType(View.LAYER_TYPE_NONE, null)
+            hearth.setDimmed(true)
+        }.start()
     }
 
     private var watcher: AutoCloseable? = null
@@ -129,16 +132,14 @@ class MainActivity : Activity() {
         shelf = findViewById(R.id.shelf)
         corner = findViewById(R.id.corner)
         gear = findViewById(R.id.gear)
-        gear.setOnFocusChangeListener { _, has -> if (has) { focusKey = FocusKey.Gear; settleSides() } }
+        gear.setOnFocusChangeListener { _, has -> if (has) { focusKey = FocusKey.Gear } }
         rail = SideColumn(findViewById(R.id.rail), R.id.railList, mirror = false) { i ->
             lastRail = i
             focusKey = FocusKey.Rail(i)
-            revealSide(0, findViewById(R.id.rail), rail.focusedView())
         }
         liveColumn = SideColumn(findViewById(R.id.live), R.id.liveList, mirror = true) { i ->
             lastLive = i
             focusKey = FocusKey.Live(i)
-            revealSide(1, findViewById(R.id.live), liveColumn.focusedView())
         }
         inputs = InputSource(this) { found ->
             hdmi = found
@@ -146,16 +147,22 @@ class MainActivity : Activity() {
             rail.submit(found.map { CardItem(it.id, it.name, it.device, it.connected,
                 listOfNotNull(it.name, it.device, connected.takeIf { _ -> it.connected }).joinToString(", ")) })
             updateSidePadding()
+            fitSides()
             rebuildPolicy()
         }
-        live = LiveSource(this) { items ->
+        live = LiveSource(this) { all ->
+            val items = all.take(LIVE_MAX) // the column shows at most four entries
             liveItems = items
             liveColumn.submit(items.map { CardItem(it.key, it.title, it.subtitle) })
             updateSidePadding()
+            fitSides()
             rebuildPolicy()
         }
-        scenes = arrayOf(findViewById(R.id.sceneA), findViewById(R.id.sceneB))
+        hearth = findViewById(R.id.hearth)
+        hearth.overhangBottom = -res.getDimensionPixelSize(R.dimen.scene_overscan_bottom_neg)
+        shelf.setBackgroundColor(android.graphics.Color.BLACK) // pure OLED black behind the gradient
         menu = findViewById(R.id.menu)
+        fitSides()
         settings = SettingsPanel(this, store, onLayoutChanged = { reload(queryApps = false) }, onClosed = ::onSettingsClosed)
         hint = findViewById(R.id.hint)
         dim = findViewById(R.id.dim)
@@ -209,6 +216,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         isResumedNow = true
+        hearth.start()
         hideHint()
         wake()
         // Only rebuild when something changed (the package watcher or the settings page). Re-querying apps and
@@ -262,6 +270,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         isResumedNow = false
+        hearth.stop()
         main.removeCallbacks(goDim)
         cancelSelect()
     }
@@ -352,9 +361,7 @@ class MainActivity : Activity() {
             else -> focusKey
         }
         if (item is Item.App) {
-            settleSides()
-            showScene(item.app)
-            driftToward(view)
+            tintFor(item.app)
         }
     }
 
@@ -392,6 +399,7 @@ class MainActivity : Activity() {
     }
 
     private fun onLayoutCompleted() {
+        updateShelfParallax() // the shelf's clock and background position, even before any scroll event
         val slot = pendingFocus ?: return
         if (menu.isShown || settings.isOpen) return
         val pos = adapter.positionOf(slot)
@@ -414,6 +422,7 @@ class MainActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         wake()
+        hearth.pauseDrift(1500) // no background redraws while you're navigating
         val code = event.keyCode
         if (code == KeyEvent.KEYCODE_BACK) {
             if (event.action == KeyEvent.ACTION_UP) when {
@@ -498,7 +507,12 @@ class MainActivity : Activity() {
     /** Any key brings the screen back up and restarts the idle countdown. */
     private fun wake() {
         main.removeCallbacks(goDim)
-        if (dim.alpha > 0f) dim.animate().alpha(0f).setDuration(DIM_WAKE_MS).setInterpolator(Motion.EASE).start()
+        hearth.setDimmed(false)
+        if (dim.alpha > 0f) {
+            dim.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            dim.animate().alpha(0f).setDuration(DIM_WAKE_MS).setInterpolator(Motion.EASE)
+                .withEndAction { dim.setLayerType(View.LAYER_TYPE_NONE, null) }.start()
+        }
         main.postDelayed(goDim, IDLE_MS)
     }
 
@@ -669,55 +683,21 @@ class MainActivity : Activity() {
 
     // ---- shelf ----
 
-    /**
-     * The focused app's banner as the whole background (SceneView): sharp at the top, dissolving into its own
-     * blur behind the rows. Cross-fades between apps.
-     */
-    private fun showScene(app: AppEntry) {
-        if (scenePkg == app.pkg) return
-        scenePkg = app.pkg
-        // Wait until focus rests: flicking across a row shouldn't decode a scene for every tile passed.
-        main.removeCallbacks(pendingScene)
-        pendingScene = Runnable { loadScene(app) }
-        main.postDelayed(pendingScene, SCENE_SETTLE_MS)
-    }
+    /** Palettes by package: a palette is two colours, so keeping it costs nothing and saves rescanning the art. */
+    private class Palette(val primary: Int?, val secondary: Int?)
+    private val palettes = HashMap<String, Palette>()
 
-    private var pendingScene = Runnable {}
-
-    private fun loadScene(app: AppEntry) {
-        if (scenePkg != app.pkg) return
-        loader.loadScene(app) { scene ->
-            if (scenePkg != app.pkg) return@loadScene
-            val geometry = sceneGeometry() ?: run { scenePkg = null; list.post { showScene(app) }; return@loadScene }
-            val next = scenes[1 - sceneFront]
-            val prev = scenes[sceneFront]
-            next.show(scene, geometry)
-            next.animate().cancel()
-            prev.animate().cancel()
-            next.animate().alpha(1f).setDuration(Motion.BACKDROP_MS).setInterpolator(Motion.EASE).start()
-            prev.animate().alpha(0f).setDuration(Motion.BACKDROP_MS).setInterpolator(Motion.EASE).start()
-            sceneFront = 1 - sceneFront
+    /** The background's colours follow the focused app: its art's two strongest colours, found once per app. */
+    private fun tintFor(app: AppEntry) {
+        palettes[app.pkg]?.let { hearth.setPalette(it.primary, it.secondary); return }
+        fun apply(art: com.ST.Hearth.ui.Art) {
+            val found = TileColor.palette(art.bitmap)
+            val p = Palette(found?.first, found?.second)
+            palettes[app.pkg] = p
+            if (focusKey.let { k -> k is FocusKey.App && k.pkg == app.pkg }) hearth.setPalette(p.primary, p.secondary)
         }
-    }
-
-    /** The band the logo is centred in (top of screen to the favourites row) and what it must keep clear of. */
-    private fun sceneGeometry(): SceneView.Geometry? {
-        val view = scenes[0]
-        val screenW = shelf.width
-        if (view.width == 0 || screenW == 0 || corner.width == 0) return null
-        val res = resources
-        val pad = 16 * res.displayMetrics.density
-        // The scene view overhangs the screen (overscan), so convert screen positions into its coordinates.
-        val ox = -view.left.toFloat()
-        val oy = -view.top.toFloat()
-        return SceneView.Geometry(
-            contentL = list.paddingStart + ox,
-            contentR = screenW - list.paddingEnd + ox, // symmetric padding, so the logo sits on the screen's centre
-            bandTop = res.getDimensionPixelSize(R.dimen.scene_top_gap) + oy,
-            bandBottom = list.paddingTop + res.getDimensionPixelSize(R.dimen.shelf_height) -
-                res.getDimensionPixelSize(R.dimen.scene_bottom_gap) + oy,
-            avoid = floatArrayOf(corner.left - pad + ox, corner.top - pad + oy, corner.right + pad + ox, corner.bottom + pad + oy),
-        )
+        loader.cached(app.pkg)?.let { apply(it); return }
+        loader.load(app) { apply(it) }
     }
 
     /**
@@ -729,66 +709,24 @@ class MainActivity : Activity() {
         val side = res.getDimensionPixelSize(if (hdmi.isEmpty() && liveItems.isEmpty()) R.dimen.safe_h else R.dimen.content_side)
         if (list.paddingStart != side || list.paddingEnd != side) {
             list.setPaddingRelative(side, list.paddingTop, side, list.paddingBottom)
-            relayoutScenes()
         }
     }
 
-    private fun relayoutScenes() {
-        val g = sceneGeometry() ?: return
-        scenes.forEach { if (it.current != null) it.relayout(g) }
-    }
+    // ---- side columns: pinned, spread down the screen so every card is always on it ----
 
-    /** A few pixels of drift toward the focused tile: the background feels like it has depth. */
-    private fun driftToward(view: View) {
-        val screenW = shelf.width
-        if (screenW == 0) return
-        val loc = IntArray(2)
-        view.getLocationInWindow(loc)
-        val centre = loc[0] + view.width / 2f
-        val x = ((centre / screenW) - 0.5f) * 2f * resources.getDimension(R.dimen.scene_drift)
-        scenes.forEach { it.animate().translationX(x).setDuration(DRIFT_MS).setInterpolator(Motion.EASE).start() }
-    }
-
-    // ---- side columns: they scroll with the page; the lower cards sit below the screen until you move down to them ----
-
-    private var pageLift = 0f
-    private val sideShift = floatArrayOf(0f, 0f)
-    private val sideAnim = arrayOfNulls<android.animation.ValueAnimator>(2)
-
-    private fun applySides() {
-        findViewById<View>(R.id.rail).translationY = pageLift + sideShift[0]
-        findViewById<View>(R.id.live).translationY = pageLift + sideShift[1]
-    }
-
-    private fun setSideShift(which: Int, target: Float) {
-        if (sideShift[which] == target && sideAnim[which] == null) return
-        sideAnim[which]?.cancel()
-        sideAnim[which] = android.animation.ValueAnimator.ofFloat(sideShift[which], target).apply {
-            duration = Motion.SCROLL_MS.toLong()
-            interpolator = Motion.EASE
-            addUpdateListener { sideShift[which] = it.animatedValue as Float; applySides() }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(a: android.animation.Animator) { if (sideAnim[which] === a) sideAnim[which] = null }
-            })
-            start()
-        }
-    }
-
-    /** Slides a column up just far enough that the focused card clears the bottom of the screen. */
-    private fun revealSide(which: Int, host: View, card: View?) {
-        card ?: return
-        if (shelf.height == 0) return
-        val loc = IntArray(2)
-        card.getLocationInWindow(loc)
-        // Where the card would sit with no shift of its own: undo the shift and the focus scale around its centre.
-        val natural = loc[1] + card.height * (1f + card.scaleY) / 2f - sideShift[which]
-        val limit = shelf.height - resources.getDimension(R.dimen.safe_v) * 1.4f
-        setSideShift(which, minOf(0f, limit - natural))
-    }
-
-    private fun settleSides() {
-        setSideShift(0, 0f)
-        setSideShift(1, 0f)
+    /**
+     * The columns are centred on the middle of the screen and pinned there; their cards spread apart (by up to
+     * [SIDE_SPREAD_CAP_DP] extra each) over the safe height, and a long column tightens its gaps a little.
+     */
+    private fun fitSides() {
+        val res = resources
+        val d = res.displayMetrics.density
+        val screenH = res.displayMetrics.heightPixels
+        // The middle of each column sits a little below the vertical middle of the screen and stays there. Its cards spread
+        // (within the cap) over the height between the top and bottom safe margins.
+        val available = screenH - 2 * 85 * d // stays clear of the clock and flame at the top, and mirrors that below
+        rail.fit(available, SIDE_SPREAD_CAP_DP * d, -SIDE_SQUEEZE_DP * d, screenH * SIDE_CENTER)
+        liveColumn.fit(available, SIDE_SPREAD_CAP_DP * d, -SIDE_SQUEEZE_DP * d, screenH * SIDE_CENTER)
     }
 
     private fun updateShelfParallax() {
@@ -798,9 +736,7 @@ class MainActivity : Activity() {
         // The background scrolls with the page, so its sharp top leaves with the shelf and only the blurred colour
         // stays behind the grid; it also dims a little. The layer overhangs the screen, so no edge ever shows.
         val lift = if (first == null) -shelfHeight.toFloat() else (first.top - list.paddingTop).toFloat()
-        scenes.forEach { it.translationY = lift }
-        pageLift = lift
-        applySides()
+        hearth.translationY = lift
         shelf.alpha = 1f - 0.4f * progress
         // Clock and gear belong to the shelf: they fade out before grid rows can scroll under them.
         corner.alpha = (1f - 2.5f * progress).coerceAtLeast(0f)
@@ -836,13 +772,16 @@ class MainActivity : Activity() {
 
     companion object {
         const val COLUMNS = 5
+        private const val LIVE_MAX = 4
+        private const val SIDE_SPREAD_CAP_DP = 10f
+        /** Where the middle of the side cards sits, as a fraction of the screen height (a little below centre). */
+        private const val SIDE_CENTER = 0.57f
+        private const val SIDE_SQUEEZE_DP = 8f // a long column may tighten its gaps by this much to fit
         private const val HOLD_MS = 550L
-        private const val DRIFT_MS = 600L
         private const val POP = 1.08f
         private const val POP_MS = 150L
         private const val SETTLE_SCALE = 1.06f
         private const val SETTLE_MS = 420L
-        private const val SCENE_SETTLE_MS = 120L
         private const val REPEAT_GAP_MS = 90L
         private const val IDLE_MS = 5 * 60_000L
         private const val DIM_ALPHA = 0.65f

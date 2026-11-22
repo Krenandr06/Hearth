@@ -2,11 +2,10 @@
 <!-- A side-column card: frosted haze, its own title (and a line under it), and an optional connected dot. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    android:layout_height="@dimen/side_card_height"
     android:layout_marginTop="10dp"
     android:background="@drawable/haze_card"
     android:focusable="true"
-    android:minHeight="48dp"
     android:paddingStart="12dp"
     android:paddingTop="8dp"
     android:paddingEnd="10dp"

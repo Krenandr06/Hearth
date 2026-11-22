@@ -58,7 +58,35 @@ class SideColumn(
             }
         }
         items.forEachIndexed { i, item -> bind(list.getChildAt(i), item) }
+        setSpread(spread)
         if (keepFocus >= 0 && keepFocus < list.childCount && !list.hasFocus()) focus(keepFocus)
+    }
+
+    /**
+     * Spreads the cards over [availablePx] (each gets extra space, at most [capPx] and at least [minPx], so a short
+     * column doesn't fly apart and a long one tightens a little) and centres the stack vertically on [centerY], in
+     * screen pixels: the middle of the cards sits there whatever their number. Needs no relayout.
+     */
+    fun fit(availablePx: Float, capPx: Float, minPx: Float, centerY: Float) {
+        val n = list.childCount
+        if (n == 0) return
+        val first = list.getChildAt(0)
+        val h = first.height
+        if (h == 0) { list.post { fit(availablePx, capPx, minPx, centerY) }; return }
+        val gap = 10 * density // each card's top margin
+        val extra = if (n > 1) ((availablePx - (n * h + (n - 1) * gap)) / (n - 1)).coerceIn(minPx, capPx) else 0f
+        setSpread(extra)
+        val block = n * h + (n - 1) * (gap + extra)
+        val firstTop = host.top + list.top + first.top
+        host.translationY = centerY - (firstTop + block / 2f)
+    }
+
+    private var spread = 0f
+
+    /** Pushes each card [extra] px further from the one above it (card i moves i * extra); no relayout needed. */
+    fun setSpread(extra: Float) {
+        spread = extra
+        for (i in 0 until list.childCount) list.getChildAt(i).translationY = i * extra
     }
 
     /** Resting: angled toward the apps (left column faces right, right column faces left). */

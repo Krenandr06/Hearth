@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Leaves the top (the app's artwork) clear and darkens toward the bottom so the tiles stay readable. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <gradient android:angle="270" android:startColor="#000A0D14" android:centerColor="#590A0D14" android:centerY="0.5" android:endColor="#E00A0D14" />
-</shape>

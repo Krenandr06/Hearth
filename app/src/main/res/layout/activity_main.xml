@@ -4,36 +4,19 @@
     android:layout_height="match_parent"
     android:clipChildren="false">
 
-    <!-- Background: the focused app's banner edge to edge, sharp at the top and dissolving into its own blur
-         behind the app rows (SceneView); two layers cross-fade between apps. The overlay darkens toward the
-         bottom so the tiles stay readable. -->
+    <!-- Background: OLED black with a slowly drifting gradient of the focused app's colours (HearthView). -->
     <FrameLayout
         android:id="@+id/shelf"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipChildren="true">
 
-        <com.ST.Hearth.ui.SceneView
-            android:id="@+id/sceneA"
+        <!-- The gradient and the flame emblem. -->
+        <com.ST.Hearth.ui.HearthView
+            android:id="@+id/hearth"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:layout_marginStart="@dimen/scene_overscan_neg"
-            android:layout_marginEnd="@dimen/scene_overscan_neg"
             android:layout_marginBottom="@dimen/scene_overscan_bottom_neg" />
-
-        <com.ST.Hearth.ui.SceneView
-            android:id="@+id/sceneB"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_marginStart="@dimen/scene_overscan_neg"
-            android:layout_marginEnd="@dimen/scene_overscan_neg"
-            android:layout_marginBottom="@dimen/scene_overscan_bottom_neg"
-            android:alpha="0" />
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/shelf_fade" />
     </FrameLayout>
 
     <androidx.recyclerview.widget.RecyclerView
