@@ -94,7 +94,7 @@ class SideColumn(
     companion object {
         const val FOCUS_SCALE = 1.06f
         /** Resting tilt about the outer edge, so the inner edge (toward the apps) recedes. */
-        const val REST_ANGLE = 42f
+        const val REST_ANGLE = 25f
         const val REST_ALPHA = 0.82f
     }
 }
