@@ -28,6 +28,7 @@
     <string name="settings_reset_confirm">Show all hidden apps and put every app back in its original place?</string>
     <string name="settings_reset_ok">Reset</string>
     <string name="settings_cancel">Cancel</string>
+    <string name="settings_default_launcher">Switch launcher</string>
     <string name="settings_tv">Open TV settings</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_tv_failed">TV settings can\'t be opened</string>

@@ -30,11 +30,13 @@ class AppSource(private val context: Context) {
                 byPkg[ai.packageName] = AppEntry(ai.packageName, label, ai.name, leanback)
             }
         }
+        for (fake in DevApps.list()) byPkg.putIfAbsent(fake.pkg, fake)
         return byPkg.values.toList()
     }
 
     /** Starts [app]; returns false (and starts nothing) when it can no longer be launched. */
     fun launch(app: AppEntry, from: View?): Boolean {
+        if (DevApps.owns(app.pkg)) return DevApps.open(context, app)
         val category = if (app.leanback) Intent.CATEGORY_LEANBACK_LAUNCHER else Intent.CATEGORY_LAUNCHER
         val intent = Intent(Intent.ACTION_MAIN)
             .addCategory(category)

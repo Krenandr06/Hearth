@@ -16,8 +16,8 @@ import com.ST.Hearth.model.LayoutStore
 import com.ST.Hearth.ui.Motion
 
 /**
- * Hearth's settings, drawn over Home inside the same window: Back, restore hidden apps, reset the layout,
- * Live TV check, open the TV's Settings, version. Opening fades the screen dark and raises the glass panel;
+ * Hearth's settings, drawn over Home inside the same window: Back, open the TV's Settings, Live TV check,
+ * change the default launcher, reset the layout (confirmed), hidden apps last, version. Opening fades the screen dark and raises the glass panel;
  * closing reverses it. No new window is created, so there's nothing to stutter.
  */
 class SettingsPanel(
@@ -80,6 +80,17 @@ class SettingsPanel(
 
     private fun build(focusIndex: Int) {
         rows.removeAllViews()
+        header(null)
+        row(activity.getString(R.string.settings_tv)) {
+            try {
+                activity.startActivity(Intent(Settings.ACTION_SETTINGS))
+            } catch (_: Exception) {
+                Toast.makeText(activity, R.string.settings_tv_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+        row(activity.getString(R.string.settings_live_tv)) { runLiveTvCheck() }
+        row(activity.getString(R.string.settings_default_launcher)) { changeDefaultLauncher() }
+        row(activity.getString(R.string.settings_reset)) { confirmReset() }
         header(activity.getString(R.string.settings_hidden))
         if (hidden.isEmpty()) {
             note(activity.getString(R.string.settings_hidden_none))
@@ -92,16 +103,6 @@ class SettingsPanel(
                     onLayoutChanged()
                     build(focusIndex = idx)
                 }
-            }
-        }
-        header(null)
-        row(activity.getString(R.string.settings_reset)) { confirmReset() }
-        row(activity.getString(R.string.settings_live_tv)) { runLiveTvCheck() }
-        row(activity.getString(R.string.settings_tv)) {
-            try {
-                activity.startActivity(Intent(Settings.ACTION_SETTINGS))
-            } catch (_: Exception) {
-                Toast.makeText(activity, R.string.settings_tv_failed, Toast.LENGTH_SHORT).show()
             }
         }
         val focusables = focusableRows()
@@ -120,6 +121,27 @@ class SettingsPanel(
             val result = LiveTvProbe.run(app)
             activity.runOnUiThread { if (!activity.isFinishing && dialog.isShowing) dialog.setMessage(result) }
         }.start()
+    }
+
+    /**
+     * Android doesn't let an app pick the default launcher for itself, so this opens the system's own chooser:
+     * the Home-app settings page where present, else a Home intent (which asks which launcher to use once the
+     * current default is cleared), else the TV's Settings.
+     */
+    private fun changeDefaultLauncher() {
+        val attempts = listOf(
+            Intent(Settings.ACTION_HOME_SETTINGS),
+            Intent("android.settings.HOME_SETTINGS"),
+            Intent(Settings.ACTION_SETTINGS),
+        )
+        for (intent in attempts) {
+            try {
+                activity.startActivity(intent)
+                return
+            } catch (_: Exception) {
+            }
+        }
+        Toast.makeText(activity, R.string.settings_tv_failed, Toast.LENGTH_SHORT).show()
     }
 
     private fun confirmReset() {
