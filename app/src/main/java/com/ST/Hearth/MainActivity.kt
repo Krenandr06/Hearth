@@ -30,7 +30,9 @@ import com.ST.Hearth.model.SavedLayout
 import com.ST.Hearth.model.Section
 import com.ST.Hearth.model.Slot
 import com.ST.Hearth.ui.BannerLoader
+import com.ST.Hearth.ui.Hero
 import com.ST.Hearth.ui.HomeAdapter
+import com.ST.Hearth.ui.LogoFit
 import com.ST.Hearth.ui.HomeLayoutManager
 import com.ST.Hearth.ui.InputRail
 import com.ST.Hearth.ui.Item
@@ -120,10 +122,7 @@ class MainActivity : Activity() {
             val start = res.getDimensionPixelSize(if (found.isEmpty()) R.dimen.safe_h else R.dimen.content_start)
             if (list.paddingStart != start) {
                 list.setPaddingRelative(start, list.paddingTop, list.paddingEnd, list.paddingBottom)
-                (heroArea.layoutParams as ViewGroup.MarginLayoutParams).let { lp ->
-                    lp.marginStart = start
-                    heroArea.layoutParams = lp
-                }
+                heroes.forEach { hv -> (hv.tag as? Hero)?.let { placeHero(hv, it) } }
             }
             rebuildPolicy()
         }
@@ -474,23 +473,47 @@ class MainActivity : Activity() {
 
     // ---- shelf ----
 
-    /** Sharp logo in the shelf for the focused app, cross-faded; decoded at shelf size on first focus. */
+    /** The focused app's logo as background art, cross-faded; trimmed and edge-faded on first focus. */
     private fun showHero(app: AppEntry) {
         if (heroPkg == app.pkg) return
         heroPkg = app.pkg
-        // Decode at a TV banner's own size (320x180 dp at xhdpi): more pixels add no detail, only memory and
-        // texture-upload time on every focus change. The view scales it up; the feathered edges hide softness.
-        loader.loadHero(app, HERO_DECODE_W, HERO_DECODE_H) { bmp ->
+        loader.loadHero(app) { hero ->
             if (heroPkg != app.pkg) return@loadHero
             val next = heroes[1 - heroFront]
             val prev = heroes[heroFront]
-            next.setImageBitmap(bmp)
+            next.setImageBitmap(hero.bitmap)
+            next.tag = hero
+            placeHero(next, hero)
             next.animate().cancel()
             prev.animate().cancel()
             next.animate().alpha(1f).setDuration(Motion.BACKDROP_MS).setInterpolator(Motion.EASE).start()
             prev.animate().alpha(0f).setDuration(Motion.BACKDROP_MS).setInterpolator(Motion.EASE).start()
             heroFront = 1 - heroFront
         }
+    }
+
+    /**
+     * Sizes [view] for [hero]: as large as fits between the top of the screen and the favourites row, across
+     * the content width, sitting just above the row and clear of the clock and gear (LogoFit).
+     */
+    private fun placeHero(view: ImageView, hero: Hero) {
+        val root = heroArea
+        if (root.width == 0 || corner.width == 0) { root.post { placeHero(view, hero) }; return }
+        val res = resources
+        val boxL = list.paddingStart.toFloat()
+        val boxR = (root.width - res.getDimensionPixelSize(R.dimen.safe_h)).toFloat()
+        val boxT = res.getDimensionPixelSize(R.dimen.hero_top_gap).toFloat()
+        val boxB = (list.paddingTop + res.getDimensionPixelSize(R.dimen.shelf_height) -
+            res.getDimensionPixelSize(R.dimen.hero_bottom_gap)).toFloat()
+        val pad = 16 * res.displayMetrics.density
+        val avoid = floatArrayOf(corner.left - pad, corner.top - pad, corner.right + pad, corner.bottom + pad)
+        val (l, t, w, h) = LogoFit.place(boxL, boxT, boxR, boxB, hero.aspect, avoid, if (hero.icon) 0.6f else 1f).toList()
+        val lp = view.layoutParams as android.widget.FrameLayout.LayoutParams
+        lp.width = w.toInt()
+        lp.height = h.toInt()
+        lp.leftMargin = l.toInt()
+        lp.topMargin = t.toInt()
+        view.layoutParams = lp
     }
 
     private fun showBackdrop(item: Item) {
@@ -558,8 +581,6 @@ class MainActivity : Activity() {
     companion object {
         const val COLUMNS = 5
         private const val HOLD_MS = 550L
-        private const val HERO_DECODE_W = 640
-        private const val HERO_DECODE_H = 360
         private const val REPEAT_GAP_MS = 90L
     }
 }

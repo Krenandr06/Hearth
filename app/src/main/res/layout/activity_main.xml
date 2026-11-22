@@ -32,32 +32,31 @@
             android:background="@drawable/shelf_fade" />
     </FrameLayout>
 
-    <!-- The focused app's logo, large and part of the background: no card; its edges are faded (baked into the
-         bitmap) so it bleeds into the blurred colour behind. Drifts up and fades as the page scrolls. -->
+    <!-- The focused app's logo, part of the background: trimmed out of its banner, as large as fits between the
+         top of the screen and the favourites row (clear of the clock), edges faded into the blurred colour.
+         Positioned in code (LogoFit). Drifts up and fades as the page scrolls. -->
     <FrameLayout
         android:id="@+id/heroArea"
         android:layout_width="match_parent"
-        android:layout_height="@dimen/hero_area_height"
-        android:layout_marginStart="@dimen/content_start"
-        android:layout_marginEnd="@dimen/safe_h"
+        android:layout_height="match_parent"
         android:clipChildren="false">
 
         <ImageView
             android:id="@+id/heroA"
-            android:layout_width="@dimen/hero_width"
-            android:layout_height="@dimen/hero_height"
-            android:layout_gravity="top|center_horizontal"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_gravity="top|start"
             android:importantForAccessibility="no"
-            android:scaleType="centerCrop" />
+            android:scaleType="fitXY" />
 
         <ImageView
             android:id="@+id/heroB"
-            android:layout_width="@dimen/hero_width"
-            android:layout_height="@dimen/hero_height"
-            android:layout_gravity="top|center_horizontal"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_gravity="top|start"
             android:alpha="0"
             android:importantForAccessibility="no"
-            android:scaleType="centerCrop" />
+            android:scaleType="fitXY" />
     </FrameLayout>
 
     <androidx.recyclerview.widget.RecyclerView

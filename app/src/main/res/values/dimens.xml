@@ -8,10 +8,9 @@
     <dimen name="content_start">178dp</dimen>
     <!-- Height of the top shelf above the top row. -->
     <dimen name="shelf_height">212dp</dimen>
-    <!-- The focused app's logo, large in the background over the content column; its edges fade into the blur. -->
-    <dimen name="hero_area_height">330dp</dimen>
-    <dimen name="hero_height">310dp</dimen>
-    <dimen name="hero_width">551dp</dimen>
+    <!-- Breathing room for the background logo: above it, and between it and the favourites row. -->
+    <dimen name="hero_top_gap">16dp</dimen>
+    <dimen name="hero_bottom_gap">4dp</dimen>
     <dimen name="tile_gap">10dp</dimen>
     <!-- Top row stands apart: about 3x the space between grid rows. -->
     <dimen name="section_gap">56dp</dimen>

@@ -18,15 +18,18 @@ object Feather {
     const val TOP = 0.10f
     const val BOTTOM = 0.38f
 
-    fun apply(bmp: Bitmap): Bitmap {
+    fun apply(bmp: Bitmap): Bitmap = apply(bmp, SIDE, TOP, SIDE, BOTTOM)
+
+    /** Fades the given fraction of each edge (left, top, right, bottom) to transparent. */
+    fun apply(bmp: Bitmap, left: Float, top: Float, right: Float, bottom: Float): Bitmap {
         val w = bmp.width.toFloat()
         val h = bmp.height.toFloat()
         val canvas = Canvas(bmp)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
         // Two passes multiply: horizontal edges, then top/bottom.
-        paint.shader = LinearGradient(0f, 0f, w, 0f, stops(), positions(SIDE, SIDE), Shader.TileMode.CLAMP)
+        paint.shader = LinearGradient(0f, 0f, w, 0f, stops(), positions(left, right), Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, w, h, paint)
-        paint.shader = LinearGradient(0f, 0f, 0f, h, stops(), positions(TOP, BOTTOM), Shader.TileMode.CLAMP)
+        paint.shader = LinearGradient(0f, 0f, 0f, h, stops(), positions(top, bottom), Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, w, h, paint)
         return bmp
     }

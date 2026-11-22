@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
+import android.util.DisplayMetrics
 import android.util.LruCache
 import com.ST.Hearth.model.AppEntry
 import java.util.concurrent.Executors
@@ -17,6 +18,11 @@ import java.util.concurrent.Executors
  * used (upscaled) as the top-shelf backdrop. false: [bitmap] is the app icon, shown on [color].
  */
 class Art(val bitmap: Bitmap, val banner: Boolean, val color: Int, val blur: Bitmap?)
+
+/** Shelf artwork: the trimmed, edge-faded logo (or an app icon, which is shown smaller). */
+class Hero(val bitmap: Bitmap, val icon: Boolean) {
+    val aspect: Float get() = bitmap.width.toFloat() / bitmap.height
+}
 
 /** Decodes banners/icons off the main thread at the exact tile size and keeps them in a bounded cache. */
 class BannerLoader(context: Context, private val tileW: Int, private val tileH: Int, private val iconSize: Int) {
@@ -35,46 +41,68 @@ class BannerLoader(context: Context, private val tileW: Int, private val tileH: 
 
     fun cached(pkg: String): Art? = cache.get(pkg)
 
-    /** Large, sharp artwork for the shelf: only the few most recently focused apps are kept. */
-    private val heroes = LruCache<String, Bitmap>(3) // about 0.9 MB each
-    private val heroPending = HashMap<String, MutableList<(Bitmap) -> Unit>>()
+    /** Large shelf artwork: the logo trimmed out of the banner (or the app icon). Only a few are kept. */
+    private val heroes = LruCache<String, Hero>(3) // well under 1 MB each
+    private val heroPending = HashMap<String, MutableList<(Hero) -> Unit>>()
 
-    fun cachedHero(pkg: String): Bitmap? = heroes.get(pkg)
-
-    /** Delivers [app]'s shelf artwork at [w]x[h] px on the main thread (banner, or icon on its colour). */
-    fun loadHero(app: AppEntry, w: Int, h: Int, onReady: (Bitmap) -> Unit) {
+    /** Delivers [app]'s shelf artwork on the main thread. */
+    fun loadHero(app: AppEntry, onReady: (Hero) -> Unit) {
         heroes.get(app.pkg)?.let { onReady(it); return }
         heroPending[app.pkg]?.let { it += onReady; return }
         heroPending[app.pkg] = mutableListOf(onReady)
         worker.execute {
-            val bmp = try { decodeHero(app, w, h) } catch (_: Exception) { null }
+            val hero = try { decodeHero(app) } catch (_: Exception) { null }
             main.post {
                 val callbacks = heroPending.remove(app.pkg).orEmpty()
-                if (bmp != null) {
-                    heroes.put(app.pkg, bmp)
-                    callbacks.forEach { it(bmp) }
+                if (hero != null) {
+                    heroes.put(app.pkg, hero)
+                    callbacks.forEach { it(hero) }
                 }
             }
         }
     }
 
-    private fun decodeHero(app: AppEntry, w: Int, h: Int): Bitmap {
+    /**
+     * The banner at the highest density the app ships (many include xxhdpi/xxxhdpi art the TV would otherwise
+     * ignore), so the logo stays crisp when drawn large. Falls back to the normal banner.
+     */
+    private fun sharpBanner(cn: ComponentName): Drawable? = runCatching {
+        val ai = pm.getActivityInfo(cn, 0)
+        val resId = if (ai.banner != 0) ai.banner else ai.applicationInfo.banner
+        if (resId == 0) null
+        else pm.getResourcesForApplication(ai.applicationInfo).getDrawableForDensity(resId, DisplayMetrics.DENSITY_XXXHIGH, null)
+    }.getOrNull()
+
+    private fun decodeHero(app: AppEntry): Hero {
         val cn = ComponentName(app.pkg, app.activity)
-        val banner: Drawable? = runCatching { pm.getActivityBanner(cn) }.getOrNull()
+        val banner: Drawable? = sharpBanner(cn)
+            ?: runCatching { pm.getActivityBanner(cn) }.getOrNull()
             ?: runCatching { pm.getApplicationBanner(app.pkg) }.getOrNull()
-        if (banner != null) return Feather.apply(render(banner, w, h))
-        val icon: Drawable = runCatching { pm.getActivityIcon(cn) }.getOrNull()
-            ?: runCatching { pm.getApplicationIcon(app.pkg) }.getOrNull()
-            ?: pm.defaultActivityIcon
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bmp)
-        val sample = render(icon, 12, 12)
-        canvas.drawColor(TileColor.from(sample(sample)))
-        sample.recycle()
-        val size = h * 2 / 5
-        icon.setBounds((w - size) / 2, (h - size) / 2, (w + size) / 2, (h + size) / 2)
-        icon.draw(canvas)
-        return Feather.apply(bmp)
+        if (banner == null) {
+            val icon: Drawable = runCatching { pm.getActivityIcon(cn) }.getOrNull()
+                ?: runCatching { pm.getApplicationIcon(app.pkg) }.getOrNull()
+                ?: pm.defaultActivityIcon
+            return Hero(render(icon, ICON_PX, ICON_PX), icon = true)
+        }
+        // Decoded large for the sharp-banner case; only the trimmed logo is kept, the full render is recycled.
+        val full = render(banner, BANNER_W, BANNER_H)
+        val small = Bitmap.createScaledBitmap(full, TRIM_W, TRIM_H, true)
+        val box = LogoTrim.bounds(sample(small), TRIM_W, TRIM_H)
+        small.recycle()
+        if (box == null) return Hero(Feather.apply(full), icon = false)
+        // Map back to full size and keep a margin of background around the logo; that margin is what fades.
+        val k = BANNER_W / TRIM_W
+        val padX = ((box[2] - box[0]) * k * 0.10f + 8).toInt()
+        val padY = ((box[3] - box[1]) * k * 0.16f + 8).toInt()
+        val l = (box[0] * k - padX).coerceAtLeast(0)
+        val t = (box[1] * k - padY).coerceAtLeast(0)
+        val r = (box[2] * k + padX).coerceAtMost(BANNER_W)
+        val b = (box[3] * k + padY).coerceAtMost(BANNER_H)
+        val crop = Bitmap.createBitmap(full, l, t, r - l, b - t).copy(Bitmap.Config.ARGB_8888, true)
+        full.recycle()
+        val fx = (padX.toFloat() / crop.width).coerceIn(0.04f, 0.3f)
+        val fy = (padY.toFloat() / crop.height).coerceIn(0.06f, 0.35f)
+        return Hero(Feather.apply(crop, fx, fy, fx, fy), icon = false)
     }
 
     /** Delivers [app]'s art on the main thread: immediately if cached, otherwise once decoded. */
@@ -138,5 +166,10 @@ class BannerLoader(context: Context, private val tileW: Int, private val tileH: 
     private companion object {
         const val BLUR_W = 64
         const val BLUR_H = 36
+        const val BANNER_W = 960
+        const val BANNER_H = 540
+        const val TRIM_W = 160
+        const val TRIM_H = 90
+        const val ICON_PX = 256
     }
 }
