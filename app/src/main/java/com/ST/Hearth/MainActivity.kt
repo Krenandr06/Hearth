@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
-import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -12,7 +11,6 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.recyclerview.widget.RecyclerView
@@ -30,9 +28,8 @@ import com.ST.Hearth.model.SavedLayout
 import com.ST.Hearth.model.Section
 import com.ST.Hearth.model.Slot
 import com.ST.Hearth.ui.BannerLoader
-import com.ST.Hearth.ui.Hero
 import com.ST.Hearth.ui.HomeAdapter
-import com.ST.Hearth.ui.LogoFit
+import com.ST.Hearth.ui.SceneView
 import com.ST.Hearth.ui.HomeLayoutManager
 import com.ST.Hearth.ui.InputRail
 import com.ST.Hearth.ui.Item
@@ -51,11 +48,9 @@ class MainActivity : Activity() {
     private lateinit var gear: View
     private lateinit var rail: InputRail
     private lateinit var inputs: InputSource
-    private lateinit var backdrops: Array<ImageView>
-    private lateinit var heroArea: View
-    private lateinit var heroes: Array<ImageView>
-    private var heroFront = 0
-    private var heroPkg: String? = null
+    private lateinit var scenes: Array<SceneView>
+    private var sceneFront = 0
+    private var scenePkg: String? = null
     private lateinit var menu: View
     private lateinit var hint: TextView
 
@@ -87,8 +82,6 @@ class MainActivity : Activity() {
     private var lastRepeatMove = 0L
     private var lastMoveStep = 0L
 
-    private var backdropFront = 0
-    private var backdropKey: Any? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -122,13 +115,11 @@ class MainActivity : Activity() {
             val start = res.getDimensionPixelSize(if (found.isEmpty()) R.dimen.safe_h else R.dimen.content_start)
             if (list.paddingStart != start) {
                 list.setPaddingRelative(start, list.paddingTop, list.paddingEnd, list.paddingBottom)
-                heroes.forEach { hv -> (hv.tag as? Hero)?.let { placeHero(hv, it) } }
+                relayoutScenes()
             }
             rebuildPolicy()
         }
-        backdrops = arrayOf(findViewById(R.id.backdropA), findViewById(R.id.backdropB))
-        heroArea = findViewById(R.id.heroArea)
-        heroes = arrayOf(findViewById(R.id.heroA), findViewById(R.id.heroB))
+        scenes = arrayOf(findViewById(R.id.sceneA), findViewById(R.id.sceneB))
         menu = findViewById(R.id.menu)
         hint = findViewById(R.id.hint)
 
@@ -249,7 +240,10 @@ class MainActivity : Activity() {
             is Item.App -> FocusKey.App(item.app.pkg, item.slot).also { lastContent = item.slot }
             else -> focusKey
         }
-        showBackdrop(item)
+        if (item is Item.App) {
+            showScene(item.app)
+            driftToward(view)
+        }
     }
 
     private fun focusedSlot(): Slot? {
@@ -473,80 +467,82 @@ class MainActivity : Activity() {
 
     // ---- shelf ----
 
-    /** The focused app's logo as background art, cross-faded; trimmed and edge-faded on first focus. */
-    private fun showHero(app: AppEntry) {
-        if (heroPkg == app.pkg) return
-        heroPkg = app.pkg
-        loader.loadHero(app) { hero ->
-            if (heroPkg != app.pkg) return@loadHero
-            val next = heroes[1 - heroFront]
-            val prev = heroes[heroFront]
-            next.setImageBitmap(hero.bitmap)
-            next.tag = hero
-            placeHero(next, hero)
+    /**
+     * The focused app's banner as the whole background (SceneView): sharp at the top, dissolving into its own
+     * blur behind the rows. Cross-fades between apps.
+     */
+    private fun showScene(app: AppEntry) {
+        if (scenePkg == app.pkg) return
+        scenePkg = app.pkg
+        // Wait until focus rests: flicking across a row shouldn't decode a scene for every tile passed.
+        main.removeCallbacks(pendingScene)
+        pendingScene = Runnable { loadScene(app) }
+        main.postDelayed(pendingScene, SCENE_SETTLE_MS)
+    }
+
+    private var pendingScene = Runnable {}
+
+    private fun loadScene(app: AppEntry) {
+        if (scenePkg != app.pkg) return
+        loader.loadScene(app) { scene ->
+            if (scenePkg != app.pkg) return@loadScene
+            val geometry = sceneGeometry() ?: run { scenePkg = null; list.post { showScene(app) }; return@loadScene }
+            val next = scenes[1 - sceneFront]
+            val prev = scenes[sceneFront]
+            next.show(scene, geometry)
             next.animate().cancel()
             prev.animate().cancel()
             next.animate().alpha(1f).setDuration(Motion.BACKDROP_MS).setInterpolator(Motion.EASE).start()
             prev.animate().alpha(0f).setDuration(Motion.BACKDROP_MS).setInterpolator(Motion.EASE).start()
-            heroFront = 1 - heroFront
+            sceneFront = 1 - sceneFront
         }
     }
 
-    /**
-     * Sizes [view] for [hero]: as large as fits between the top of the screen and the favourites row, across
-     * the content width, sitting just above the row and clear of the clock and gear (LogoFit).
-     */
-    private fun placeHero(view: ImageView, hero: Hero) {
-        val root = heroArea
-        if (root.width == 0 || corner.width == 0) { root.post { placeHero(view, hero) }; return }
+    /** The band the logo is centred in (top of screen to the favourites row) and what it must keep clear of. */
+    private fun sceneGeometry(): SceneView.Geometry? {
+        val view = scenes[0]
+        val screenW = shelf.width
+        if (view.width == 0 || screenW == 0 || corner.width == 0) return null
         val res = resources
-        val boxL = list.paddingStart.toFloat()
-        val boxR = (root.width - res.getDimensionPixelSize(R.dimen.safe_h)).toFloat()
-        val boxT = res.getDimensionPixelSize(R.dimen.hero_top_gap).toFloat()
-        val boxB = (list.paddingTop + res.getDimensionPixelSize(R.dimen.shelf_height) -
-            res.getDimensionPixelSize(R.dimen.hero_bottom_gap)).toFloat()
         val pad = 16 * res.displayMetrics.density
-        val avoid = floatArrayOf(corner.left - pad, corner.top - pad, corner.right + pad, corner.bottom + pad)
-        val (l, t, w, h) = LogoFit.place(boxL, boxT, boxR, boxB, hero.aspect, avoid, if (hero.icon) 0.6f else 1f).toList()
-        val lp = view.layoutParams as android.widget.FrameLayout.LayoutParams
-        lp.width = w.toInt()
-        lp.height = h.toInt()
-        lp.leftMargin = l.toInt()
-        lp.topMargin = t.toInt()
-        view.layoutParams = lp
+        // The scene view overhangs the screen (overscan), so convert screen positions into its coordinates.
+        val ox = -view.left.toFloat()
+        val oy = -view.top.toFloat()
+        return SceneView.Geometry(
+            contentL = list.paddingStart + ox,
+            contentR = screenW - res.getDimensionPixelSize(R.dimen.safe_h) + ox,
+            bandTop = res.getDimensionPixelSize(R.dimen.scene_top_gap) + oy,
+            bandBottom = list.paddingTop + res.getDimensionPixelSize(R.dimen.shelf_height) -
+                res.getDimensionPixelSize(R.dimen.scene_bottom_gap) + oy,
+            avoid = floatArrayOf(corner.left - pad + ox, corner.top - pad + oy, corner.right + pad + ox, corner.bottom + pad + oy),
+        )
     }
 
-    private fun showBackdrop(item: Item) {
-        if (item is Item.App) showHero(item.app)
-        val art = (item as? Item.App)?.let { loader.cached(it.app.pkg) }
-        val key: Any = art ?: (item as? Item.App)?.app?.pkg ?: "settings"
-        if (key == backdropKey) return
-        backdropKey = key
-        val next = backdrops[1 - backdropFront]
-        val prev = backdrops[backdropFront]
-        when {
-            art?.blur != null -> next.setImageBitmap(art.blur)
-            art != null -> next.setImageDrawable(ColorDrawable(art.color))
-            else -> next.setImageDrawable(ColorDrawable(getColor(R.color.surface)))
-        }
-        next.animate().cancel()
-        prev.animate().cancel()
-        next.animate().alpha(1f).setDuration(Motion.BACKDROP_MS).setInterpolator(Motion.EASE).start()
-        prev.animate().alpha(0f).setDuration(Motion.BACKDROP_MS).setInterpolator(Motion.EASE).start()
-        backdropFront = 1 - backdropFront
-        // Banner may still be loading: retry once it is cached.
-        if (art == null && item is Item.App) loader.load(item.app) { if (backdropKey == item.app.pkg) { backdropKey = null; showBackdrop(item) } }
+    private fun relayoutScenes() {
+        val g = sceneGeometry() ?: return
+        scenes.forEach { if (it.current != null) it.relayout(g) }
+    }
+
+    /** A few pixels of drift toward the focused tile: the background feels like it has depth. */
+    private fun driftToward(view: View) {
+        val screenW = shelf.width
+        if (screenW == 0) return
+        val loc = IntArray(2)
+        view.getLocationInWindow(loc)
+        val centre = loc[0] + view.width / 2f
+        val x = ((centre / screenW) - 0.5f) * 2f * resources.getDimension(R.dimen.scene_drift)
+        scenes.forEach { it.animate().translationX(x).setDuration(DRIFT_MS).setInterpolator(Motion.EASE).start() }
     }
 
     private fun updateShelfParallax() {
         val first = list.findViewHolderForAdapterPosition(0)?.itemView
         val shelfHeight = resources.getDimensionPixelSize(R.dimen.shelf_height)
         val progress = if (first == null) 1f else ((list.paddingTop - first.top).toFloat() / shelfHeight).coerceIn(0f, 1f)
-        // The colour stays behind everything (dimming a little); the sharp logo scrolls away with the page.
-        shelf.alpha = 1f - 0.45f * progress
-        // The logo is background: it drifts up at half the scroll speed and fades out as the grid comes up.
-        heroArea.translationY = if (first == null) -shelfHeight / 2f else (first.top - list.paddingTop) / 2f
-        heroArea.alpha = (1f - 1.3f * progress).coerceAtLeast(0f)
+        // The background scrolls with the page, so its sharp top leaves with the shelf and only the blurred colour
+        // stays behind the grid; it also dims a little. The layer overhangs the screen, so no edge ever shows.
+        val lift = if (first == null) -shelfHeight.toFloat() else (first.top - list.paddingTop).toFloat()
+        scenes.forEach { it.translationY = lift }
+        shelf.alpha = 1f - 0.4f * progress
         // Clock and gear belong to the shelf: they fade out before grid rows can scroll under them.
         corner.alpha = (1f - 2.5f * progress).coerceAtLeast(0f)
     }
@@ -581,6 +577,8 @@ class MainActivity : Activity() {
     companion object {
         const val COLUMNS = 5
         private const val HOLD_MS = 550L
+        private const val DRIFT_MS = 600L
+        private const val SCENE_SETTLE_MS = 120L
         private const val REPEAT_GAP_MS = 90L
     }
 }

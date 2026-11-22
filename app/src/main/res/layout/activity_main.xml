@@ -4,59 +4,36 @@
     android:layout_height="match_parent"
     android:clipChildren="false">
 
-    <!-- Background: the focused app's banner, tiny-bitmap blurred, over the whole screen so its colour bleeds
-         into everything; cross-faded between two layers. -->
+    <!-- Background: the focused app's banner edge to edge, sharp at the top and dissolving into its own blur
+         behind the app rows (SceneView); two layers cross-fade between apps. The overlay darkens toward the
+         bottom so the tiles stay readable. -->
     <FrameLayout
         android:id="@+id/shelf"
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="match_parent"
+        android:clipChildren="true">
 
-        <ImageView
-            android:id="@+id/backdropA"
+        <com.ST.Hearth.ui.SceneView
+            android:id="@+id/sceneA"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:importantForAccessibility="no"
-            android:scaleType="centerCrop" />
+            android:layout_marginStart="@dimen/scene_overscan_neg"
+            android:layout_marginEnd="@dimen/scene_overscan_neg"
+            android:layout_marginBottom="@dimen/scene_overscan_bottom_neg" />
 
-        <ImageView
-            android:id="@+id/backdropB"
+        <com.ST.Hearth.ui.SceneView
+            android:id="@+id/sceneB"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:alpha="0"
-            android:importantForAccessibility="no"
-            android:scaleType="centerCrop" />
+            android:layout_marginStart="@dimen/scene_overscan_neg"
+            android:layout_marginEnd="@dimen/scene_overscan_neg"
+            android:layout_marginBottom="@dimen/scene_overscan_bottom_neg"
+            android:alpha="0" />
 
         <View
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:background="@drawable/shelf_fade" />
-    </FrameLayout>
-
-    <!-- The focused app's logo, part of the background: trimmed out of its banner, as large as fits between the
-         top of the screen and the favourites row (clear of the clock), edges faded into the blurred colour.
-         Positioned in code (LogoFit). Drifts up and fades as the page scrolls. -->
-    <FrameLayout
-        android:id="@+id/heroArea"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:clipChildren="false">
-
-        <ImageView
-            android:id="@+id/heroA"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:layout_gravity="top|start"
-            android:importantForAccessibility="no"
-            android:scaleType="fitXY" />
-
-        <ImageView
-            android:id="@+id/heroB"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:layout_gravity="top|start"
-            android:alpha="0"
-            android:importantForAccessibility="no"
-            android:scaleType="fitXY" />
     </FrameLayout>
 
     <androidx.recyclerview.widget.RecyclerView

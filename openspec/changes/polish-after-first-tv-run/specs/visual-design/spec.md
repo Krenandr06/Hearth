@@ -10,12 +10,16 @@ The focused tile SHALL scale up by about 18 percent with a deep soft shadow and 
 - **THEN** YouTube settles back to normal size and loses its ring and label while Netflix lifts, gains the ring, and shows "Netflix"
 
 ### Requirement: Top shelf backdrop
-The focused app's logo SHALL be part of the background, with no card, frame or shadow. It SHALL be trimmed out of the app's banner and drawn as large as fits, without cropping the logo, in the area from the top of the screen down to the top of the favourites row, across the content width, sitting just above the row. It SHALL shrink only as far as needed to stay clear of the clock and settings icon. Its edges SHALL fade softly into a blurred copy of the banner that fills the whole background, so its colours bleed into the rest of the screen, darkening towards the bottom so the tiles stay readable. Both SHALL cross-fade (about 350 ms) when focus changes, and the logo SHALL drift up and fade out as the grid scrolls into view.
-
-#### Scenario: Wide logo fills the width
-- **WHEN** an app whose banner holds a wide wordmark (e.g. YouTube) is focused
-- **THEN** the logo spans most of the content width and its top stays at or below the top of the screen area, its bottom just above the favourites row, and it does not run under the clock
+The focused app's banner SHALL be the background, edge to edge (Apple TV style), with no card, frame or cut-out. It SHALL be scaled and positioned so its logo sits centred in the band from the top of the screen to the favourites row, as large as fits there, and clear of the clock and settings icon. Where the banner does not reach a screen edge, its own edge colour SHALL continue, so no seam shows. It SHALL be sharp throughout that band and dissolve, below it, into a light and then a heavy blur of itself behind the rest of the apps, darkening toward the bottom so the tiles stay readable. It SHALL cross-fade (about 350 ms) between apps, drift a few pixels toward the focused tile, and scroll away with the page, leaving only the blurred colour behind the grid. Apps without a banner SHALL show their icon, large, on a gradient of its colour, in the same way.
 
 #### Scenario: Backdrop follows focus
 - **WHEN** focus moves from Netflix to Spotify
-- **THEN** the shelf cross-fades from Netflix's logo to Spotify's, and the background colour shifts from Netflix red to Spotify's colours
+- **THEN** the background cross-fades from Netflix's banner to Spotify's, with Spotify's logo crisp above the favourites row and its colours filling the screen
+
+#### Scenario: Wide logo fills the width
+- **WHEN** an app whose banner holds a wide wordmark (e.g. YouTube) is focused
+- **THEN** the wordmark spans most of the content width above the favourites row and does not run under the clock
+
+#### Scenario: No seams
+- **WHEN** any app is focused, and while the background drifts or scrolls
+- **THEN** no edge, box or border of the artwork is visible anywhere on screen

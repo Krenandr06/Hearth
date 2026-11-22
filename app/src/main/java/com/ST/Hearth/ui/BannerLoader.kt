@@ -13,15 +13,16 @@ import android.util.LruCache
 import com.ST.Hearth.model.AppEntry
 import java.util.concurrent.Executors
 
-/**
- * Artwork for one tile. [banner] true: [bitmap] is a 16:9 banner at tile size and [blur] a tiny copy
- * used (upscaled) as the top-shelf backdrop. false: [bitmap] is the app icon, shown on [color].
- */
-class Art(val bitmap: Bitmap, val banner: Boolean, val color: Int, val blur: Bitmap?)
+/** Artwork for one tile. [banner] true: [bitmap] is a 16:9 banner at tile size. false: the app icon, shown on [color]. */
+class Art(val bitmap: Bitmap, val banner: Boolean, val color: Int)
 
-/** Shelf artwork: the trimmed, edge-faded logo (or an app icon, which is shown smaller). */
-class Hero(val bitmap: Bitmap, val icon: Boolean) {
-    val aspect: Float get() = bitmap.width.toFloat() / bitmap.height
+/**
+ * An app's banner prepared as the background (see SceneView): [sharp] at 960x540, a lightly blurred [mid] and a
+ * heavily blurred [soft] copy, and where the logo sits inside the banner ([logo] as fractions l, t, r, b; null if
+ * it couldn't be found, e.g. a photo banner).
+ */
+class Scene(val sharp: Bitmap, val mid: Bitmap, val soft: Bitmap, val logo: FloatArray?) {
+    val bytes: Int get() = sharp.byteCount + mid.byteCount + soft.byteCount
 }
 
 /** Decodes banners/icons off the main thread at the exact tile size and keeps them in a bounded cache. */
@@ -35,28 +36,28 @@ class BannerLoader(context: Context, private val tileW: Int, private val tileH: 
     private val cache: LruCache<String, Art> = run {
         val memoryClassMb = context.getSystemService(ActivityManager::class.java)?.memoryClass ?: 64
         object : LruCache<String, Art>(memoryClassMb * 1024 * 1024 / 8) {
-            override fun sizeOf(key: String, value: Art) = value.bitmap.byteCount + (value.blur?.byteCount ?: 0)
+            override fun sizeOf(key: String, value: Art) = value.bitmap.byteCount
         }
     }
 
     fun cached(pkg: String): Art? = cache.get(pkg)
 
-    /** Large shelf artwork: the logo trimmed out of the banner (or the app icon). Only a few are kept. */
-    private val heroes = LruCache<String, Hero>(3) // well under 1 MB each
-    private val heroPending = HashMap<String, MutableList<(Hero) -> Unit>>()
+    /** Background scenes for the last two focused apps (2.2–8 MB each, depending on the banner's resolution). */
+    private val scenes = LruCache<String, Scene>(2)
+    private val scenePending = HashMap<String, MutableList<(Scene) -> Unit>>()
 
-    /** Delivers [app]'s shelf artwork on the main thread. */
-    fun loadHero(app: AppEntry, onReady: (Hero) -> Unit) {
-        heroes.get(app.pkg)?.let { onReady(it); return }
-        heroPending[app.pkg]?.let { it += onReady; return }
-        heroPending[app.pkg] = mutableListOf(onReady)
+    /** Delivers [app]'s background scene on the main thread. */
+    fun loadScene(app: AppEntry, onReady: (Scene) -> Unit) {
+        scenes.get(app.pkg)?.let { onReady(it); return }
+        scenePending[app.pkg]?.let { it += onReady; return }
+        scenePending[app.pkg] = mutableListOf(onReady)
         worker.execute {
-            val hero = try { decodeHero(app) } catch (_: Exception) { null }
+            val scene = try { decodeScene(app) } catch (_: Exception) { null }
             main.post {
-                val callbacks = heroPending.remove(app.pkg).orEmpty()
-                if (hero != null) {
-                    heroes.put(app.pkg, hero)
-                    callbacks.forEach { it(hero) }
+                val callbacks = scenePending.remove(app.pkg).orEmpty()
+                if (scene != null) {
+                    scenes.put(app.pkg, scene)
+                    callbacks.forEach { it(scene) }
                 }
             }
         }
@@ -73,36 +74,60 @@ class BannerLoader(context: Context, private val tileW: Int, private val tileH: 
         else pm.getResourcesForApplication(ai.applicationInfo).getDrawableForDensity(resId, DisplayMetrics.DENSITY_XXXHIGH, null)
     }.getOrNull()
 
-    private fun decodeHero(app: AppEntry): Hero {
+    private fun decodeScene(app: AppEntry): Scene {
         val cn = ComponentName(app.pkg, app.activity)
         val banner: Drawable? = sharpBanner(cn)
             ?: runCatching { pm.getActivityBanner(cn) }.getOrNull()
             ?: runCatching { pm.getApplicationBanner(app.pkg) }.getOrNull()
-        if (banner == null) {
+        val sharp: Bitmap
+        val logo: FloatArray?
+        if (banner != null) {
+            // Render at the art's real pixel size (hi-res banners are often 1280+ wide), so large logos stay crisp.
+            // Layered/vector banners have no single pixel size: give them 1280 px.
+            val srcW = ((banner as? android.graphics.drawable.BitmapDrawable)?.bitmap?.width ?: SCENE_LAYERED_W).coerceIn(SCENE_W, SCENE_MAX_W)
+            sharp = render(banner, srcW, srcW * 9 / 16)
+            val small = Bitmap.createScaledBitmap(sharp, TRIM_W, TRIM_H, true)
+            logo = LogoTrim.bounds(sample(small), TRIM_W, TRIM_H)?.let { b ->
+                floatArrayOf(b[0] / TRIM_W.toFloat(), b[1] / TRIM_H.toFloat(), b[2] / TRIM_W.toFloat(), b[3] / TRIM_H.toFloat())
+            }
+            small.recycle()
+        } else {
+            // No banner: the icon, large, on a soft gradient of its own colour.
             val icon: Drawable = runCatching { pm.getActivityIcon(cn) }.getOrNull()
                 ?: runCatching { pm.getApplicationIcon(app.pkg) }.getOrNull()
                 ?: pm.defaultActivityIcon
-            return Hero(render(icon, ICON_PX, ICON_PX), icon = true)
+            val probe = render(icon, 12, 12)
+            val color = TileColor.from(sample(probe))
+            probe.recycle()
+            sharp = Bitmap.createBitmap(SCENE_W, SCENE_H, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(sharp)
+            val paint = android.graphics.Paint().apply {
+                shader = android.graphics.LinearGradient(0f, 0f, 0f, SCENE_H.toFloat(), lighten(color), color, android.graphics.Shader.TileMode.CLAMP)
+            }
+            canvas.drawRect(0f, 0f, SCENE_W.toFloat(), SCENE_H.toFloat(), paint)
+            val size = SCENE_H * 42 / 100
+            val l = (SCENE_W - size) / 2
+            val t = (SCENE_H - size) / 2
+            icon.setBounds(l, t, l + size, t + size)
+            icon.draw(canvas)
+            logo = floatArrayOf(l / SCENE_W.toFloat(), t / SCENE_H.toFloat(), (l + size) / SCENE_W.toFloat(), (t + size) / SCENE_H.toFloat())
         }
-        // Decoded large for the sharp-banner case; only the trimmed logo is kept, the full render is recycled.
-        val full = render(banner, BANNER_W, BANNER_H)
-        val small = Bitmap.createScaledBitmap(full, TRIM_W, TRIM_H, true)
-        val box = LogoTrim.bounds(sample(small), TRIM_W, TRIM_H)
+        return Scene(sharp, blurred(sharp, MID_W, MID_H, radius = 2), blurred(sharp, SOFT_W, SOFT_H, radius = 3), logo)
+    }
+
+    /** A small, box-blurred copy of [src] (the view scales it back up, which softens it further). */
+    private fun blurred(src: Bitmap, w: Int, h: Int, radius: Int): Bitmap {
+        val small = Bitmap.createScaledBitmap(src, w, h, true)
+        val px = sample(small)
         small.recycle()
-        if (box == null) return Hero(Feather.apply(full), icon = false)
-        // Map back to full size and keep a margin of background around the logo; that margin is what fades.
-        val k = BANNER_W / TRIM_W
-        val padX = ((box[2] - box[0]) * k * 0.10f + 8).toInt()
-        val padY = ((box[3] - box[1]) * k * 0.16f + 8).toInt()
-        val l = (box[0] * k - padX).coerceAtLeast(0)
-        val t = (box[1] * k - padY).coerceAtLeast(0)
-        val r = (box[2] * k + padX).coerceAtMost(BANNER_W)
-        val b = (box[3] * k + padY).coerceAtMost(BANNER_H)
-        val crop = Bitmap.createBitmap(full, l, t, r - l, b - t).copy(Bitmap.Config.ARGB_8888, true)
-        full.recycle()
-        val fx = (padX.toFloat() / crop.width).coerceIn(0.04f, 0.3f)
-        val fy = (padY.toFloat() / crop.height).coerceIn(0.06f, 0.35f)
-        return Hero(Feather.apply(crop, fx, fy, fx, fy), icon = false)
+        return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
+            setPixels(BoxBlur.blur(px, w, h, radius, passes = 2), 0, w, 0, 0, w, h)
+        }
+    }
+
+    private fun lighten(c: Int): Int {
+        fun ch(v: Int) = (v + (255 - v) * 0.25f).toInt().coerceIn(0, 255)
+        return (0xFF shl 24) or (ch((c shr 16) and 0xFF) shl 16) or (ch((c shr 8) and 0xFF) shl 8) or ch(c and 0xFF)
     }
 
     /** Delivers [app]'s art on the main thread: immediately if cached, otherwise once decoded. */
@@ -126,7 +151,7 @@ class BannerLoader(context: Context, private val tileW: Int, private val tileH: 
     /** Drops every cached bitmap (memory pressure); tiles reload their art the next time they bind. */
     fun trim() {
         cache.evictAll()
-        heroes.evictAll()
+        scenes.evictAll()
     }
 
     fun shutdown() = worker.shutdownNow()
@@ -137,12 +162,10 @@ class BannerLoader(context: Context, private val tileW: Int, private val tileH: 
             ?: runCatching { pm.getApplicationBanner(app.pkg) }.getOrNull()
         if (banner != null) {
             val bmp = render(banner, tileW, tileH)
-            val small = Bitmap.createScaledBitmap(bmp, BLUR_W, BLUR_H, true)
-            val px = sample(small)
+            val small = Bitmap.createScaledBitmap(bmp, 12, 12, true)
+            val color = TileColor.from(sample(small))
             small.recycle()
-            val blur = Bitmap.createBitmap(BLUR_W, BLUR_H, Bitmap.Config.ARGB_8888) // mutable on every API level
-            blur.setPixels(BoxBlur.blur(px, BLUR_W, BLUR_H, radius = 3, passes = 2), 0, BLUR_W, 0, 0, BLUR_W, BLUR_H)
-            return Art(bmp, true, TileColor.from(px), blur)
+            return Art(bmp, true, color)
         }
         val icon: Drawable = runCatching { pm.getActivityIcon(cn) }.getOrNull()
             ?: runCatching { pm.getApplicationIcon(app.pkg) }.getOrNull()
@@ -151,7 +174,7 @@ class BannerLoader(context: Context, private val tileW: Int, private val tileH: 
         val small = Bitmap.createScaledBitmap(bmp, 12, 12, true)
         val color = TileColor.from(sample(small))
         small.recycle()
-        return Art(bmp, false, color, null)
+        return Art(bmp, false, color)
     }
 
     private fun render(d: Drawable, w: Int, h: Int): Bitmap {
@@ -164,12 +187,15 @@ class BannerLoader(context: Context, private val tileW: Int, private val tileH: 
     private fun sample(b: Bitmap): IntArray = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
 
     private companion object {
-        const val BLUR_W = 64
-        const val BLUR_H = 36
-        const val BANNER_W = 960
-        const val BANNER_H = 540
+        const val SCENE_W = 960
+        const val SCENE_H = 540
+        const val SCENE_MAX_W = 1920
+        const val SCENE_LAYERED_W = 1280
+        const val MID_W = 240
+        const val MID_H = 135
+        const val SOFT_W = 64
+        const val SOFT_H = 36
         const val TRIM_W = 160
         const val TRIM_H = 90
-        const val ICON_PX = 256
     }
 }

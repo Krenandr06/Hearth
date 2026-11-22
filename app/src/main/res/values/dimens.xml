@@ -8,9 +8,14 @@
     <dimen name="content_start">178dp</dimen>
     <!-- Height of the top shelf above the top row. -->
     <dimen name="shelf_height">212dp</dimen>
-    <!-- Breathing room for the background logo: above it, and between it and the favourites row. -->
-    <dimen name="hero_top_gap">16dp</dimen>
-    <dimen name="hero_bottom_gap">4dp</dimen>
+    <!-- The band the background logo is centred in: from just below the top of the screen to the favourites row. -->
+    <dimen name="scene_top_gap">16dp</dimen>
+    <dimen name="scene_bottom_gap">8dp</dimen>
+    <!-- How far the background drifts toward the focused tile (each way). -->
+    <dimen name="scene_drift">10dp</dimen>
+    <!-- The background layer is larger than the screen, so drifting and scrolling it never shows an edge. -->
+    <dimen name="scene_overscan_neg">-24dp</dimen>
+    <dimen name="scene_overscan_bottom_neg">-240dp</dimen>
     <dimen name="tile_gap">10dp</dimen>
     <!-- Top row stands apart: about 3x the space between grid rows. -->
     <dimen name="section_gap">56dp</dimen>

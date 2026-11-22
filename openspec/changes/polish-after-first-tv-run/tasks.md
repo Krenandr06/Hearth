@@ -7,7 +7,7 @@
 ## 2. Visuals
 
 - [x] 2.1 Focus emphasis (scale, shadow, ring, bold label) and slower eased timings (spring, labels, backdrop, cards, menu, scrolling); verify by walking the grid on the emulator and checking that janky frames stay below 5%
-- [x] 2.2 Raised top row with a larger gap; hero logo in the shelf with a full-screen colour bleed; verify with emulator screenshots for a banner app and an icon-only app
+- [x] 2.2 Raised top row with a larger gap; full-bleed banner background (sharp logo in the band, dissolving into its own blur), drift and scroll; verify with emulator screenshots for a banner app and an icon-only app, and jank (<5%) and PSS (<60 MB) while flicking
 - [x] 2.3 Full-height glass inputs sidebar with small cards and narrower content start; verify with emulator screenshots with stand-in inputs, and without inputs (release build)
 
 ## 3. Wrap-up
