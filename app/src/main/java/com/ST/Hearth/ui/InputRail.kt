@@ -40,7 +40,7 @@ class InputRail(
                 val v = inflater.inflate(R.layout.item_input, list, false)
                 v.setOnFocusChangeListener { card, has ->
                     val s = if (has) FOCUS_SCALE else 1f
-                    card.animate().scaleX(s).scaleY(s).setDuration(150).start()
+                    card.animate().scaleX(s).scaleY(s).setDuration(Motion.CARD_MS).setInterpolator(Motion.EASE).start()
                     if (has) onFocused(i)
                 }
                 list.addView(v)

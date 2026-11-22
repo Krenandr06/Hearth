@@ -98,7 +98,8 @@ class HomeAdapter(
         private val icon: ImageView = view.findViewById(R.id.icon)
         private val inner: TextView = view.findViewById(R.id.inner)
         private val label: TextView = view.findViewById(R.id.label)
-        private val lift = view.resources.displayMetrics.density * 14
+        private val ring: View = view.findViewById(R.id.ring)
+        private val lift = view.resources.displayMetrics.density * 22
         private val scaleX = spring(DynamicAnimation.SCALE_X)
         private val scaleY = spring(DynamicAnimation.SCALE_Y)
         private val raise = spring(DynamicAnimation.TRANSLATION_Z)
@@ -114,7 +115,8 @@ class HomeAdapter(
         }
 
         private fun spring(property: DynamicAnimation.ViewProperty) = SpringAnimation(frame, property).apply {
-            spring = SpringForce().setStiffness(1500f).setDampingRatio(0.8f)
+            // Softer than before: settles in about 280 ms with no visible overshoot.
+            spring = SpringForce().setStiffness(500f).setDampingRatio(0.9f)
         }
 
         fun bindApp(item: Item.App) {
@@ -159,7 +161,9 @@ class HomeAdapter(
             scaleX.animateToFinalPosition(s)
             scaleY.animateToFinalPosition(s)
             raise.animateToFinalPosition(if (focused) lift else 0f)
-            label.animate().alpha(if (focused) 1f else 0f).translationY(if (focused) labelShift() else 0f).setDuration(150).start()
+            label.animate().alpha(if (focused) 1f else 0f).translationY(if (focused) labelShift() else 0f)
+                .setDuration(LABEL_MS).setInterpolator(Motion.EASE).start()
+            ring.animate().alpha(if (focused) 1f else 0f).setDuration(LABEL_MS).setInterpolator(Motion.EASE).start()
         }
 
         /** Rebinding must not replay the animation: jump straight to the end state. */
@@ -170,6 +174,8 @@ class HomeAdapter(
             frame.scaleY = s
             frame.translationZ = if (focused) lift else 0f
             label.animate().cancel()
+            ring.animate().cancel()
+            ring.alpha = if (focused) 1f else 0f
             label.alpha = if (focused) 1f else 0f
             label.translationY = if (focused) labelShift() else 0f
         }
@@ -195,6 +201,7 @@ class HomeAdapter(
     companion object {
         const val TYPE_SPACE = 0
         const val TYPE_TILE = 1
-        const val FOCUS_SCALE = 1.12f
+        const val FOCUS_SCALE = 1.18f
+        const val LABEL_MS = 250L
     }
 }

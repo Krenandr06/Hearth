@@ -3,18 +3,19 @@
 A buttery-simple, Apple TV-style home screen for Android TV, built for a Sony BRAVIA (Android TV 9, 32-bit,
 2 GB RAM).
 
-- **Just your apps.** A soft "top shelf" backdrop from the focused app, a top row of up to 5 favourites, and every
-  other app below as banner tiles. A clock and a settings gear sit top-right. No rows from the internet, no
-  recommendations, no ads.
-- **Inputs on the left.** One labelled card per HDMI input ("Switch", with "Nintendo Switch" under it via HDMI-CEC)
-  and a dot when something is connected. Select hands the input to Sony's own TV player, just like the Input
-  button. With no HDMI inputs, the apps use the full width.
+- **Just your apps.** The focused app's logo sits sharp in the top shelf, and its colours bleed, blurred, into the
+  whole background (like Apple TV). The focused tile lifts with a white ring and its name. A top row of up to 5
+  favourites sits apart from the grid of every other app. A clock and a settings gear sit top-right. No rows from
+  the internet, no recommendations, no ads.
+- **Inputs on the left.** A slim, full-height glass sidebar with one small labelled card per HDMI input ("Switch",
+  with "Nintendo Switch" under it via HDMI-CEC) and a dot when something is connected. Select hands the input to
+  Sony's own TV player, just like the Input button. With no HDMI inputs, the apps use the full width.
 - **Remote only.** Arrows move, Select opens. **Hold Select** (or press Menu) on a tile for Move, Add to / Remove
   from top row, and Hide. Up from the top row reaches the **gear**: restore hidden apps, reset the layout, run the
   read-only **Live TV check**, or open the TV's own Settings.
 - **No network.** The only permission is `READ_EPG_DATA` (read-only channel listing for the Live TV check; no
   prompt). No `INTERNET`, no native code. `./gradlew check` fails if that ever changes.
-- **Light.** About 340 KB, plain Android Views. On the emulator: 37–49 MB, and a cold start in about 0.55 s.
+- **Light.** About 350 KB, plain Android Views. Memory settles at 25–30 MB (BRAVIA and emulator).
 
 ## Build and test
 

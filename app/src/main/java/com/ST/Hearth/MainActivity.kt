@@ -25,6 +25,7 @@ import com.ST.Hearth.model.FocusPolicy
 import com.ST.Hearth.model.HomeLayout
 import com.ST.Hearth.model.KeyValue
 import com.ST.Hearth.model.LayoutStore
+import com.ST.Hearth.model.MovePacing
 import com.ST.Hearth.model.SavedLayout
 import com.ST.Hearth.model.Section
 import com.ST.Hearth.model.Slot
@@ -33,6 +34,7 @@ import com.ST.Hearth.ui.HomeAdapter
 import com.ST.Hearth.ui.HomeLayoutManager
 import com.ST.Hearth.ui.InputRail
 import com.ST.Hearth.ui.Item
+import com.ST.Hearth.ui.Motion
 
 class MainActivity : Activity() {
 
@@ -48,6 +50,10 @@ class MainActivity : Activity() {
     private lateinit var rail: InputRail
     private lateinit var inputs: InputSource
     private lateinit var backdrops: Array<ImageView>
+    private lateinit var heroArea: View
+    private lateinit var heroes: Array<ImageView>
+    private var heroFront = 0
+    private var heroPkg: String? = null
     private lateinit var menu: View
     private lateinit var hint: TextView
 
@@ -77,6 +83,7 @@ class MainActivity : Activity() {
         openMenuForFocused()
     }
     private var lastRepeatMove = 0L
+    private var lastMoveStep = 0L
 
     private var backdropFront = 0
     private var backdropKey: Any? = null
@@ -111,10 +118,26 @@ class MainActivity : Activity() {
             rail.submit(found)
             // The inputs column only takes room when there are inputs; otherwise the grid uses the full width.
             val start = res.getDimensionPixelSize(if (found.isEmpty()) R.dimen.safe_h else R.dimen.content_start)
-            if (list.paddingStart != start) list.setPaddingRelative(start, list.paddingTop, list.paddingEnd, list.paddingBottom)
+            if (list.paddingStart != start) {
+                list.setPaddingRelative(start, list.paddingTop, list.paddingEnd, list.paddingBottom)
+                (heroArea.layoutParams as ViewGroup.MarginLayoutParams).let { lp ->
+                    lp.marginStart = start
+                    heroArea.layoutParams = lp
+                }
+            }
             rebuildPolicy()
         }
         backdrops = arrayOf(findViewById(R.id.backdropA), findViewById(R.id.backdropB))
+        heroArea = findViewById(R.id.heroArea)
+        heroes = arrayOf(findViewById(R.id.heroA), findViewById(R.id.heroB))
+        val heroRadius = 16 * res.displayMetrics.density
+        heroes.forEach { hv ->
+            hv.outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: android.graphics.Outline) =
+                    outline.setRoundRect(0, 0, view.width, view.height, heroRadius)
+            }
+            hv.clipToOutline = true
+        }
         menu = findViewById(R.id.menu)
         hint = findViewById(R.id.hint)
 
@@ -317,6 +340,11 @@ class MainActivity : Activity() {
         }
         val moving = movingPkg
         if (moving != null) {
+            // One step per press. Remotes (Sony IR especially) send key repeats even for a short press, and those
+            // used to run the tile to the end of its row; a held key now steps at a steady, readable pace.
+            val now = SystemClock.uptimeMillis()
+            if (!MovePacing.shouldStep(event.repeatCount, event.eventTime - event.downTime, now - lastMoveStep)) return true
+            lastMoveStep = now
             moveBy(moving, dir)
             return true
         }
@@ -395,7 +423,9 @@ class MainActivity : Activity() {
         top.setText(if (inTop) R.string.menu_remove_top else R.string.menu_add_top)
         top.visibility = if (inTop || HomeLayout.canAddToTop(arranged, pkg)) View.VISIBLE else View.GONE
         list.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        menu.alpha = 0f
         menu.visibility = View.VISIBLE
+        menu.animate().alpha(1f).setDuration(Motion.MENU_MS).setInterpolator(Motion.EASE).start()
         findViewById<View>(R.id.menuMove).requestFocus()
     }
 
@@ -452,7 +482,27 @@ class MainActivity : Activity() {
 
     // ---- shelf ----
 
+    /** Sharp logo in the shelf for the focused app, cross-faded; decoded at shelf size on first focus. */
+    private fun showHero(app: AppEntry) {
+        if (heroPkg == app.pkg) return
+        heroPkg = app.pkg
+        val w = resources.getDimensionPixelSize(R.dimen.hero_width)
+        val h = resources.getDimensionPixelSize(R.dimen.hero_height)
+        loader.loadHero(app, w, h) { bmp ->
+            if (heroPkg != app.pkg) return@loadHero
+            val next = heroes[1 - heroFront]
+            val prev = heroes[heroFront]
+            next.setImageBitmap(bmp)
+            next.animate().cancel()
+            prev.animate().cancel()
+            next.animate().alpha(1f).setDuration(Motion.BACKDROP_MS).setInterpolator(Motion.EASE).start()
+            prev.animate().alpha(0f).setDuration(Motion.BACKDROP_MS).setInterpolator(Motion.EASE).start()
+            heroFront = 1 - heroFront
+        }
+    }
+
     private fun showBackdrop(item: Item) {
+        if (item is Item.App) showHero(item.app)
         val art = (item as? Item.App)?.let { loader.cached(it.app.pkg) }
         val key: Any = art ?: (item as? Item.App)?.app?.pkg ?: "settings"
         if (key == backdropKey) return
@@ -466,8 +516,8 @@ class MainActivity : Activity() {
         }
         next.animate().cancel()
         prev.animate().cancel()
-        next.animate().alpha(1f).setDuration(BACKDROP_FADE_MS).start()
-        prev.animate().alpha(0f).setDuration(BACKDROP_FADE_MS).start()
+        next.animate().alpha(1f).setDuration(Motion.BACKDROP_MS).setInterpolator(Motion.EASE).start()
+        prev.animate().alpha(0f).setDuration(Motion.BACKDROP_MS).setInterpolator(Motion.EASE).start()
         backdropFront = 1 - backdropFront
         // Banner may still be loading: retry once it is cached.
         if (art == null && item is Item.App) loader.load(item.app) { if (backdropKey == item.app.pkg) { backdropKey = null; showBackdrop(item) } }
@@ -477,8 +527,10 @@ class MainActivity : Activity() {
         val first = list.findViewHolderForAdapterPosition(0)?.itemView
         val shelfHeight = resources.getDimensionPixelSize(R.dimen.shelf_height)
         val progress = if (first == null) 1f else ((list.paddingTop - first.top).toFloat() / shelfHeight).coerceIn(0f, 1f)
-        shelf.alpha = 1f - 0.75f * progress
-        shelf.translationY = -progress * shelfHeight * 0.4f
+        // The colour stays behind everything (dimming a little); the sharp logo scrolls away with the page.
+        shelf.alpha = 1f - 0.45f * progress
+        heroArea.translationY = if (first == null) -shelfHeight.toFloat() else (first.top - list.paddingTop).toFloat()
+        heroArea.alpha = 1f - progress
         // Clock and gear belong to the shelf: they fade out before grid rows can scroll under them.
         corner.alpha = (1f - 2.5f * progress).coerceAtLeast(0f)
     }
@@ -514,6 +566,5 @@ class MainActivity : Activity() {
         const val COLUMNS = 5
         private const val HOLD_MS = 550L
         private const val REPEAT_GAP_MS = 90L
-        private const val BACKDROP_FADE_MS = 250L
     }
 }

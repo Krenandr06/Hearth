@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Darkens the blurred backdrop and fades it into the page colour at the bottom. -->
+<!-- Lets the blurred colour of the focused app bleed into the page, darkening toward the bottom so tiles read. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <gradient android:angle="270" android:startColor="#66000000" android:centerColor="#8C0A0D14" android:endColor="@color/hearth_base" />
+    <gradient android:angle="270" android:startColor="#260A0D14" android:centerColor="#8C0A0D14" android:centerY="0.45" android:endColor="#E60A0D14" />
 </shape>

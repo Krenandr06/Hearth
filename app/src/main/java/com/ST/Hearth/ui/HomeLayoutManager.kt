@@ -40,7 +40,7 @@ class HomeLayoutManager(
     ): Boolean {
         val dy = scrollNeeded(child)
         if (dy == 0) return false
-        if (immediate) parent.scrollBy(0, dy) else parent.smoothScrollBy(0, dy)
+        if (immediate) parent.scrollBy(0, dy) else parent.smoothScrollBy(0, dy, Motion.EASE, Motion.SCROLL_MS)
         return true
     }
 

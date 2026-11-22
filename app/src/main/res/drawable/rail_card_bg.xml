@@ -4,6 +4,6 @@
         <shape><solid android:color="@color/text" /><corners android:radius="12dp" /></shape>
     </item>
     <item>
-        <shape><solid android:color="@color/surface_raised" /><corners android:radius="12dp" /></shape>
+        <shape><solid android:color="#0FFFFFFF" /><corners android:radius="12dp" /></shape>
     </item>
 </selector>

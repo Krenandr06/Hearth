@@ -35,6 +35,48 @@ class BannerLoader(context: Context, private val tileW: Int, private val tileH: 
 
     fun cached(pkg: String): Art? = cache.get(pkg)
 
+    /** Large, sharp artwork for the shelf: only the few most recently focused apps are kept. */
+    private val heroes = LruCache<String, Bitmap>(3)
+    private val heroPending = HashMap<String, MutableList<(Bitmap) -> Unit>>()
+
+    fun cachedHero(pkg: String): Bitmap? = heroes.get(pkg)
+
+    /** Delivers [app]'s shelf artwork at [w]x[h] px on the main thread (banner, or icon on its colour). */
+    fun loadHero(app: AppEntry, w: Int, h: Int, onReady: (Bitmap) -> Unit) {
+        heroes.get(app.pkg)?.let { onReady(it); return }
+        heroPending[app.pkg]?.let { it += onReady; return }
+        heroPending[app.pkg] = mutableListOf(onReady)
+        worker.execute {
+            val bmp = try { decodeHero(app, w, h) } catch (_: Exception) { null }
+            main.post {
+                val callbacks = heroPending.remove(app.pkg).orEmpty()
+                if (bmp != null) {
+                    heroes.put(app.pkg, bmp)
+                    callbacks.forEach { it(bmp) }
+                }
+            }
+        }
+    }
+
+    private fun decodeHero(app: AppEntry, w: Int, h: Int): Bitmap {
+        val cn = ComponentName(app.pkg, app.activity)
+        val banner: Drawable? = runCatching { pm.getActivityBanner(cn) }.getOrNull()
+            ?: runCatching { pm.getApplicationBanner(app.pkg) }.getOrNull()
+        if (banner != null) return render(banner, w, h)
+        val icon: Drawable = runCatching { pm.getActivityIcon(cn) }.getOrNull()
+            ?: runCatching { pm.getApplicationIcon(app.pkg) }.getOrNull()
+            ?: pm.defaultActivityIcon
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val sample = render(icon, 12, 12)
+        canvas.drawColor(TileColor.from(sample(sample)))
+        sample.recycle()
+        val size = h / 2
+        icon.setBounds((w - size) / 2, (h - size) / 2, (w + size) / 2, (h + size) / 2)
+        icon.draw(canvas)
+        return bmp
+    }
+
     /** Delivers [app]'s art on the main thread: immediately if cached, otherwise once decoded. */
     fun load(app: AppEntry, onReady: (Art) -> Unit) {
         cache.get(app.pkg)?.let { onReady(it); return }
@@ -54,7 +96,10 @@ class BannerLoader(context: Context, private val tileW: Int, private val tileH: 
     }
 
     /** Drops every cached bitmap (memory pressure); tiles reload their art the next time they bind. */
-    fun trim() = cache.evictAll()
+    fun trim() {
+        cache.evictAll()
+        heroes.evictAll()
+    }
 
     fun shutdown() = worker.shutdownNow()
 
