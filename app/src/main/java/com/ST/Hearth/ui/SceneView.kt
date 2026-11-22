@@ -68,7 +68,11 @@ class SceneView @JvmOverloads constructor(context: Context, attrs: AttributeSet?
         }
         val imgW = s.sharp.width.toFloat()
         val imgH = s.sharp.height.toFloat()
-        val (scale, dx, dy) = SceneFit.place(width.toFloat(), imgW, imgH, s.logo, g.contentL, g.contentR, g.bandTop, g.bandBottom, g.avoid).toList()
+        val (scale, dx, dy) = if (s.bleed) {
+            listOf(width / imgW, 0f, 0f) // bundled art: full width, from the top, as it was made
+        } else {
+            SceneFit.place(width.toFloat(), imgW, imgH, s.logo, g.contentL, g.contentR, g.bandTop, g.bandBottom, g.avoid).toList()
+        }
         fun shaderFor(b: Bitmap): BitmapShader = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
             // Each layer is a different size; map all of them onto the same placement.
             setLocalMatrix(Matrix().apply {

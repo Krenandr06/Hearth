@@ -9,9 +9,9 @@
     <dimen name="side_width">108dp</dimen>
     <dimen name="content_side">142dp</dimen>
     <!-- Top offset for side columns to align with top row of apps (safe_v + shelf_height - heading offset). -->
-    <dimen name="side_top_margin">213dp</dimen>
+    <dimen name="side_top_margin">273dp</dimen>
     <!-- Height of the top shelf above the top row. -->
-    <dimen name="shelf_height">212dp</dimen>
+    <dimen name="shelf_height">272dp</dimen>
     <!-- The band the background logo is centred in: from just below the top of the screen to the favourites row. -->
     <dimen name="scene_top_gap">16dp</dimen>
     <dimen name="scene_bottom_gap">8dp</dimen>
@@ -20,6 +20,10 @@
     <!-- The background layer is larger than the screen, so drifting and scrolling it never shows an edge. -->
     <dimen name="scene_overscan_neg">-24dp</dimen>
     <dimen name="scene_overscan_bottom_neg">-240dp</dimen>
+    <!-- Extra room under the last row so every row, the last included, can scroll up to the middle of the screen. -->
+    <dimen name="list_bottom">170dp</dimen>
+    <!-- Side columns are taller than the screen on purpose: their lower cards sit below it until you scroll down to them. -->
+    <dimen name="side_column_height">1000dp</dimen>
     <dimen name="tile_gap">10dp</dimen>
     <!-- Top row stands apart: about 3x the space between grid rows. -->
     <dimen name="section_gap">56dp</dimen>

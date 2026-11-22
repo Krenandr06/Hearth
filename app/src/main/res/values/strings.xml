@@ -14,6 +14,9 @@
     <string name="menu_move">Move</string>
     <string name="menu_add_top">Add to top row</string>
     <string name="menu_remove_top">Remove from top row</string>
+    <string name="menu_info">App info</string>
+    <string name="info_failed">App info isn\'t available on this TV</string>
+    <string name="switching_to">Switching to %1$s…</string>
     <string name="menu_hide">Hide</string>
     <string name="moving_hint">Use the arrows to move %1$s, then press Select</string>
     <string name="settings_title">Hearth</string>

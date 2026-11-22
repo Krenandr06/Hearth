@@ -19,9 +19,10 @@ class Art(val bitmap: Bitmap, val banner: Boolean, val color: Int)
 /**
  * An app's banner prepared as the background (see SceneView): [sharp] at 960x540, a lightly blurred [mid] and a
  * heavily blurred [soft] copy, and where the logo sits inside the banner ([logo] as fractions l, t, r, b; null if
- * it couldn't be found, e.g. a photo banner).
+ * it couldn't be found, e.g. a photo banner). [bleed]: the art was bundled for the background, so it is drawn edge to
+ * edge as it is, not fitted around a logo.
  */
-class Scene(val sharp: Bitmap, val mid: Bitmap, val soft: Bitmap, val logo: FloatArray?) {
+class Scene(val sharp: Bitmap, val mid: Bitmap, val soft: Bitmap, val logo: FloatArray?, val bleed: Boolean = false) {
     val bytes: Int get() = sharp.byteCount + mid.byteCount + soft.byteCount
 }
 
@@ -29,6 +30,7 @@ class Scene(val sharp: Bitmap, val mid: Bitmap, val soft: Bitmap, val logo: Floa
 class BannerLoader(context: Context, private val tileW: Int, private val tileH: Int, private val iconSize: Int) {
 
     private val pm = context.packageManager
+    private val assets = context.assets
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "hearth-art").apply { priority = Thread.NORM_PRIORITY - 1 } }
     private val pending = HashMap<String, MutableList<(Art) -> Unit>>()
@@ -74,7 +76,26 @@ class BannerLoader(context: Context, private val tileW: Int, private val tileH: 
         else pm.getResourcesForApplication(ai.applicationInfo).getDrawableForDensity(resId, DisplayMetrics.DENSITY_XXXHIGH, null)
     }.getOrNull()
 
+    /** High-resolution background shipped with Hearth: assets/backgrounds/<package>.webp (or .png / .jpg). */
+    private fun bundledBackground(pkg: String): Bitmap? {
+        for (ext in BUNDLED_EXT) {
+            val path = "backgrounds/$pkg.$ext"
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            val found = runCatching { assets.open(path).use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) } }
+            if (found.isFailure || bounds.outWidth <= 0) continue
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= SCENE_MAX_W) sample *= 2
+            val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+            val bmp = runCatching { assets.open(path).use { android.graphics.BitmapFactory.decodeStream(it, null, opts) } }.getOrNull()
+            if (bmp != null) return bmp
+        }
+        return null
+    }
+
     private fun decodeScene(app: AppEntry): Scene {
+        bundledBackground(app.pkg)?.let { art ->
+            return Scene(art, blurred(art, MID_W, MID_H, radius = 2), blurred(art, SOFT_W, SOFT_H, radius = 3), null, bleed = true)
+        }
         val cn = ComponentName(app.pkg, app.activity)
         val banner: Drawable? = sharpBanner(cn)
             ?: runCatching { pm.getActivityBanner(cn) }.getOrNull()
@@ -187,6 +208,7 @@ class BannerLoader(context: Context, private val tileW: Int, private val tileH: 
     private fun sample(b: Bitmap): IntArray = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
 
     private companion object {
+        val BUNDLED_EXT = listOf("webp", "png", "jpg")
         const val SCENE_W = 960
         const val SCENE_H = 540
         const val SCENE_MAX_W = 1920

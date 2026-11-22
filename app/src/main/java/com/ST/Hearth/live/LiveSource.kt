@@ -2,6 +2,7 @@ package com.ST.Hearth.live
 
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.app.ActivityOptions
 import android.content.Intent
 import android.media.tv.TvContract
 import android.media.tv.TvInputInfo
@@ -9,6 +10,7 @@ import android.media.tv.TvInputManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.View
 import java.util.concurrent.Executors
 
 /** One card in the Live TV column. */
@@ -78,7 +80,7 @@ class LiveSource(private val context: Context, private val onChange: (List<LiveI
     }
 
     /** Opens [item] in the TV's own TV app. Returns false when nothing on the device can. */
-    fun open(item: LiveItem): Boolean {
+    fun open(item: LiveItem, from: View? = null): Boolean {
         if (item.kind == LiveItem.Kind.CHANNEL) remember(item.channelId)
         if (item.fake) return DevLive.open(context, item)
         val intents = when (item.kind) {
@@ -91,7 +93,10 @@ class LiveSource(private val context: Context, private val onChange: (List<LiveI
         }
         for (intent in intents) {
             try {
-                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                context.startActivity(
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    from?.let { ActivityOptions.makeScaleUpAnimation(it, 0, 0, it.width, it.height).toBundle() },
+                )
                 return true
             } catch (_: ActivityNotFoundException) {
             } catch (_: SecurityException) {

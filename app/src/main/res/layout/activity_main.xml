@@ -49,7 +49,7 @@
         android:paddingStart="@dimen/safe_h"
         android:paddingTop="@dimen/safe_v"
         android:paddingEnd="@dimen/safe_h"
-        android:paddingBottom="@dimen/safe_v"
+        android:paddingBottom="@dimen/list_bottom"
         android:scrollbars="none" />
 
     <!-- Top-right: clock, then the settings icon. Fades out with the shelf when the grid scrolls. -->
@@ -90,7 +90,7 @@
     <LinearLayout
         android:id="@+id/rail"
         android:layout_width="@dimen/side_width"
-        android:layout_height="wrap_content"
+        android:layout_height="@dimen/side_column_height"
         android:layout_gravity="top|start"
         android:layout_marginStart="@dimen/side_margin"
         android:layout_marginTop="@dimen/side_top_margin"
@@ -128,7 +128,7 @@
     <LinearLayout
         android:id="@+id/live"
         android:layout_width="@dimen/side_width"
-        android:layout_height="wrap_content"
+        android:layout_height="@dimen/side_column_height"
         android:layout_gravity="top|end"
         android:layout_marginStart="@dimen/side_margin"
         android:layout_marginTop="@dimen/side_top_margin"
@@ -210,7 +210,17 @@
 
             <TextView android:id="@+id/menuMove" style="@style/Hearth.MenuItem" android:text="@string/menu_move" />
             <TextView android:id="@+id/menuTop" style="@style/Hearth.MenuItem" android:text="@string/menu_add_top" />
+            <TextView android:id="@+id/menuInfo" style="@style/Hearth.MenuItem" android:text="@string/menu_info" />
             <TextView android:id="@+id/menuHide" style="@style/Hearth.MenuItem" android:text="@string/menu_hide" />
         </LinearLayout>
     </FrameLayout>
+
+    <!-- Idle dimming: fades up to a dark veil after a few minutes without a key; never takes focus or touches. -->
+    <View
+        android:id="@+id/dim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0"
+        android:background="#000000"
+        android:focusable="false" />
 </FrameLayout>

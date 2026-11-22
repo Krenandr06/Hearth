@@ -13,6 +13,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
+import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.RecyclerView
 import com.ST.Hearth.apps.AppSource
 import com.ST.Hearth.inputs.InputSource
@@ -64,6 +65,10 @@ class MainActivity : Activity() {
     private lateinit var menu: View
     private lateinit var settings: SettingsPanel
     private lateinit var hint: TextView
+    private lateinit var dim: View
+    private val goDim = Runnable {
+        dim.animate().alpha(DIM_ALPHA).setDuration(DIM_FADE_MS).setInterpolator(Motion.EASE).start()
+    }
 
     private var watcher: AutoCloseable? = null
     private val main = Handler(Looper.getMainLooper())
@@ -80,6 +85,7 @@ class MainActivity : Activity() {
     /** What should have focus, by identity (package, rail entry or gear) so it survives reorders. */
     private var focusKey: FocusKey = FocusKey.First
     private var movingPkg: String? = null
+    private var moveOrigin: SavedLayout? = null
     private var pendingFocus: Slot? = null
     private var menuPkg: String? = null
     private var appsDirty = false
@@ -123,14 +129,16 @@ class MainActivity : Activity() {
         shelf = findViewById(R.id.shelf)
         corner = findViewById(R.id.corner)
         gear = findViewById(R.id.gear)
-        gear.setOnFocusChangeListener { _, has -> if (has) focusKey = FocusKey.Gear }
+        gear.setOnFocusChangeListener { _, has -> if (has) { focusKey = FocusKey.Gear; settleSides() } }
         rail = SideColumn(findViewById(R.id.rail), R.id.railList, mirror = false) { i ->
             lastRail = i
             focusKey = FocusKey.Rail(i)
+            revealSide(0, findViewById(R.id.rail), rail.focusedView())
         }
         liveColumn = SideColumn(findViewById(R.id.live), R.id.liveList, mirror = true) { i ->
             lastLive = i
             focusKey = FocusKey.Live(i)
+            revealSide(1, findViewById(R.id.live), liveColumn.focusedView())
         }
         inputs = InputSource(this) { found ->
             hdmi = found
@@ -150,12 +158,20 @@ class MainActivity : Activity() {
         menu = findViewById(R.id.menu)
         settings = SettingsPanel(this, store, onLayoutChanged = { reload(queryApps = false) }, onClosed = ::onSettingsClosed)
         hint = findViewById(R.id.hint)
+        dim = findViewById(R.id.dim)
 
         adapter = HomeAdapter(loader, shelfHeight, res.getDimensionPixelSize(R.dimen.section_gap), ::onItemFocused)
         layoutManager = HomeLayoutManager(this, COLUMNS, adapter, ::isTopRowPosition, shelfHeight, ::onLayoutCompleted)
         list.layoutManager = layoutManager
         list.adapter = adapter
-        list.itemAnimator = null
+        // Slide neighbours aside while a tile is moved, hidden or added. No cross-fade on content changes, and no
+        // move animation while the page itself is jumping (first fill uses notifyDataSetChanged, which skips it).
+        list.itemAnimator = DefaultItemAnimator().apply {
+            supportsChangeAnimations = false
+            moveDuration = 260
+            addDuration = 200
+            removeDuration = 160
+        }
         list.setItemViewCacheSize(COLUMNS * 2)
         list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) = updateShelfParallax()
@@ -163,6 +179,7 @@ class MainActivity : Activity() {
 
         findViewById<View>(R.id.menuMove).setOnClickListener { menuPkg?.let(::startMove); closeMenu() }
         findViewById<View>(R.id.menuTop).setOnClickListener { menuPkg?.let(::toggleTop); closeMenu() }
+        findViewById<View>(R.id.menuInfo).setOnClickListener { menuPkg?.let(::appInfo); closeMenu() }
         findViewById<View>(R.id.menuHide).setOnClickListener { menuPkg?.let(::hide); closeMenu() }
         menu.setOnClickListener { closeMenu() }
 
@@ -192,6 +209,8 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         isResumedNow = true
+        hideHint()
+        wake()
         // Only rebuild when something changed (the package watcher or the settings page). Re-querying apps and
         // rebinding every tile on each return from an app made the return animation stutter.
         val saved = store.load()
@@ -243,6 +262,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         isResumedNow = false
+        main.removeCallbacks(goDim)
         cancelSelect()
     }
 
@@ -332,6 +352,7 @@ class MainActivity : Activity() {
             else -> focusKey
         }
         if (item is Item.App) {
+            settleSides()
             showScene(item.app)
             driftToward(view)
         }
@@ -392,12 +413,13 @@ class MainActivity : Activity() {
     // ---- keys ----
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        wake()
         val code = event.keyCode
         if (code == KeyEvent.KEYCODE_BACK) {
             if (event.action == KeyEvent.ACTION_UP) when {
                 settings.isOpen -> settings.close()
                 menu.isShown -> closeMenu()
-                movingPkg != null -> endMove()
+                movingPkg != null -> cancelMove()
             }
             return true // never leave Home with Back
         }
@@ -473,6 +495,22 @@ class MainActivity : Activity() {
         else -> list.focusedChild?.findViewById(R.id.frame)
     }
 
+    /** Any key brings the screen back up and restarts the idle countdown. */
+    private fun wake() {
+        main.removeCallbacks(goDim)
+        if (dim.alpha > 0f) dim.animate().alpha(0f).setDuration(DIM_WAKE_MS).setInterpolator(Motion.EASE).start()
+        main.postDelayed(goDim, IDLE_MS)
+    }
+
+    private fun showHint(text: String) {
+        hint.text = text
+        hint.visibility = View.VISIBLE
+    }
+
+    private fun hideHint() {
+        if (movingPkg == null) hint.visibility = View.GONE
+    }
+
     private fun cancelSelect() {
         main.removeCallbacks(holdSelect)
         selectDown = false
@@ -486,7 +524,9 @@ class MainActivity : Activity() {
         }
         liveItems.getOrNull(liveColumn.focusedIndex())?.let { item ->
             leftForApp = true
-            if (!live.open(item)) {
+            showHint(getString(R.string.switching_to, item.title))
+            if (!live.open(item, liveColumn.focusedView())) {
+                hideHint()
                 leftForApp = false
                 Toast.makeText(this, getString(R.string.live_failed, item.title), Toast.LENGTH_SHORT).show()
             }
@@ -494,7 +534,9 @@ class MainActivity : Activity() {
         }
         hdmi.getOrNull(rail.focusedIndex())?.let { input ->
             leftForApp = true
-            if (!inputs.switchTo(input)) {
+            showHint(getString(R.string.switching_to, input.name))
+            if (!inputs.switchTo(input, rail.focusedView())) {
+                hideHint()
                 leftForApp = false
                 val msg = if (input.fake) R.string.input_fake else R.string.input_failed
                 Toast.makeText(this, getString(msg, input.name), Toast.LENGTH_SHORT).show()
@@ -570,6 +612,14 @@ class MainActivity : Activity() {
         apply(if (inTop) HomeLayout.removeFromTop(arranged, pkg) else HomeLayout.addToTop(arranged, pkg))
     }
 
+    private fun appInfo(pkg: String) {
+        val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$pkg"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try { startActivity(intent) } catch (_: Exception) {
+            Toast.makeText(this, getString(R.string.info_failed), Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun hide(pkg: String) {
         val slot = (focusKey as? FocusKey.App)?.lastSlot
         focusKey = FocusKey.App("", slot) // keep focus near where the hidden app was
@@ -577,6 +627,7 @@ class MainActivity : Activity() {
     }
 
     private fun startMove(pkg: String) {
+        moveOrigin = HomeLayout.snapshot(arranged)
         movingPkg = pkg
         adapter.movingPkg = pkg
         holderFor(pkg)?.setMoving(true)
@@ -584,7 +635,15 @@ class MainActivity : Activity() {
         hint.visibility = View.VISIBLE
     }
 
+    /** Back while moving: put the tile back where it started (the layout before Move began). */
+    private fun cancelMove() {
+        val origin = moveOrigin
+        endMove()
+        if (origin != null) apply(origin)
+    }
+
     private fun endMove() {
+        moveOrigin = null
         val pkg = movingPkg ?: return
         movingPkg = null
         adapter.movingPkg = null
@@ -690,6 +749,48 @@ class MainActivity : Activity() {
         scenes.forEach { it.animate().translationX(x).setDuration(DRIFT_MS).setInterpolator(Motion.EASE).start() }
     }
 
+    // ---- side columns: they scroll with the page; the lower cards sit below the screen until you move down to them ----
+
+    private var pageLift = 0f
+    private val sideShift = floatArrayOf(0f, 0f)
+    private val sideAnim = arrayOfNulls<android.animation.ValueAnimator>(2)
+
+    private fun applySides() {
+        findViewById<View>(R.id.rail).translationY = pageLift + sideShift[0]
+        findViewById<View>(R.id.live).translationY = pageLift + sideShift[1]
+    }
+
+    private fun setSideShift(which: Int, target: Float) {
+        if (sideShift[which] == target && sideAnim[which] == null) return
+        sideAnim[which]?.cancel()
+        sideAnim[which] = android.animation.ValueAnimator.ofFloat(sideShift[which], target).apply {
+            duration = Motion.SCROLL_MS.toLong()
+            interpolator = Motion.EASE
+            addUpdateListener { sideShift[which] = it.animatedValue as Float; applySides() }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(a: android.animation.Animator) { if (sideAnim[which] === a) sideAnim[which] = null }
+            })
+            start()
+        }
+    }
+
+    /** Slides a column up just far enough that the focused card clears the bottom of the screen. */
+    private fun revealSide(which: Int, host: View, card: View?) {
+        card ?: return
+        if (shelf.height == 0) return
+        val loc = IntArray(2)
+        card.getLocationInWindow(loc)
+        // Where the card would sit with no shift of its own: undo the shift and the focus scale around its centre.
+        val natural = loc[1] + card.height * (1f + card.scaleY) / 2f - sideShift[which]
+        val limit = shelf.height - resources.getDimension(R.dimen.safe_v) * 1.4f
+        setSideShift(which, minOf(0f, limit - natural))
+    }
+
+    private fun settleSides() {
+        setSideShift(0, 0f)
+        setSideShift(1, 0f)
+    }
+
     private fun updateShelfParallax() {
         val first = list.findViewHolderForAdapterPosition(0)?.itemView
         val shelfHeight = resources.getDimensionPixelSize(R.dimen.shelf_height)
@@ -698,6 +799,8 @@ class MainActivity : Activity() {
         // stays behind the grid; it also dims a little. The layer overhangs the screen, so no edge ever shows.
         val lift = if (first == null) -shelfHeight.toFloat() else (first.top - list.paddingTop).toFloat()
         scenes.forEach { it.translationY = lift }
+        pageLift = lift
+        applySides()
         shelf.alpha = 1f - 0.4f * progress
         // Clock and gear belong to the shelf: they fade out before grid rows can scroll under them.
         corner.alpha = (1f - 2.5f * progress).coerceAtLeast(0f)
@@ -741,5 +844,9 @@ class MainActivity : Activity() {
         private const val SETTLE_MS = 420L
         private const val SCENE_SETTLE_MS = 120L
         private const val REPEAT_GAP_MS = 90L
+        private const val IDLE_MS = 5 * 60_000L
+        private const val DIM_ALPHA = 0.65f
+        private const val DIM_FADE_MS = 4000L
+        private const val DIM_WAKE_MS = 250L
     }
 }

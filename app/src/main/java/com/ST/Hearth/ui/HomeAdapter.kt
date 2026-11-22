@@ -10,6 +10,7 @@ import android.widget.TextView
 import androidx.dynamicanimation.animation.DynamicAnimation
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.ST.Hearth.R
 import com.ST.Hearth.model.AppEntry
@@ -49,9 +50,20 @@ class HomeAdapter(
         arranged.top.forEachIndexed { i, a -> list += Item.App(a, Slot(Section.TOP, i)) }
         if (arranged.top.isNotEmpty()) list += Item.Gap
         arranged.grid.forEachIndexed { i, a -> list += Item.App(a, Slot(Section.GRID, i)) }
+        val old = items
         items = list
-        @Suppress("NotifyDataSetChanged") // stable ids keep views; the list is ~30 items
-        notifyDataSetChanged()
+        if (old.isEmpty()) {
+            @Suppress("NotifyDataSetChanged") // first fill: nothing to animate from
+            notifyDataSetChanged()
+            return
+        }
+        // Diff by identity so the item animator slides neighbours aside when a tile is moved, hidden or added.
+        DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize() = old.size
+            override fun getNewListSize() = list.size
+            override fun areItemsTheSame(o: Int, n: Int) = idOf(old[o]) == idOf(list[n])
+            override fun areContentsTheSame(o: Int, n: Int) = old[o] == list[n]
+        }).dispatchUpdatesTo(this)
     }
 
     fun positionOf(slot: Slot): Int = items.indexOfFirst { it is Item.App && it.slot == slot }
@@ -62,11 +74,13 @@ class HomeAdapter(
 
     override fun getItemCount() = items.size
 
-    override fun getItemId(position: Int): Long = when (val it = items[position]) {
+    private fun idOf(item: Item): Long = when (item) {
         Item.Shelf -> -1L
         Item.Gap -> -2L
-        is Item.App -> it.app.pkg.hashCode().toLong() and 0xFFFFFFFFL
+        is Item.App -> item.app.pkg.hashCode().toLong() and 0xFFFFFFFFL
     }
+
+    override fun getItemId(position: Int): Long = idOf(items[position])
 
     override fun getItemViewType(position: Int) = when (items[position]) {
         Item.Shelf, Item.Gap -> TYPE_SPACE
@@ -89,7 +103,7 @@ class HomeAdapter(
     }
 
     override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
-        (holder as? TileHolder)?.setMoving(false)
+        (holder as? TileHolder)?.setMoving(false, animate = false)
     }
 
     inner class TileHolder(view: View) : RecyclerView.ViewHolder(view) {
@@ -129,7 +143,7 @@ class HomeAdapter(
                 showPlaceholder(app.label)
                 loader.load(app) { loaded -> if (boundPkg == app.pkg) showArt(loaded, app.label) }
             }
-            setMoving(app.pkg == movingPkg)
+            setMoving(app.pkg == movingPkg, animate = false)
             snapFocus(itemView.isFocused)
         }
 
@@ -156,11 +170,14 @@ class HomeAdapter(
             }
         }
 
+        private fun restScale(focused: Boolean) = (if (focused) FOCUS_SCALE else 1f) * (if (wiggle != null) GRAB_SCALE else 1f)
+        private fun restRaise(focused: Boolean) = (if (focused) lift else 0f) * (if (wiggle != null) 1.6f else 1f)
+
         private fun animateFocus(focused: Boolean) {
-            val s = if (focused) FOCUS_SCALE else 1f
+            val s = restScale(focused)
             scaleX.animateToFinalPosition(s)
             scaleY.animateToFinalPosition(s)
-            raise.animateToFinalPosition(if (focused) lift else 0f)
+            raise.animateToFinalPosition(restRaise(focused))
             label.animate().alpha(if (focused) 1f else 0f).translationY(if (focused) labelShift() else 0f)
                 .setDuration(LABEL_MS).setInterpolator(Motion.EASE).start()
             ring.animate().alpha(if (focused) 1f else 0f).setDuration(LABEL_MS).setInterpolator(Motion.EASE).start()
@@ -169,10 +186,10 @@ class HomeAdapter(
         /** Rebinding must not replay the animation: jump straight to the end state. */
         private fun snapFocus(focused: Boolean) {
             listOf(scaleX, scaleY, raise).forEach { it.cancel() }
-            val s = if (focused) FOCUS_SCALE else 1f
+            val s = restScale(focused)
             frame.scaleX = s
             frame.scaleY = s
-            frame.translationZ = if (focused) lift else 0f
+            frame.translationZ = restRaise(focused)
             label.animate().cancel()
             ring.animate().cancel()
             ring.alpha = if (focused) 1f else 0f
@@ -182,7 +199,8 @@ class HomeAdapter(
 
         private fun labelShift() = frame.height * (FOCUS_SCALE - 1f) / 2f
 
-        fun setMoving(moving: Boolean) {
+        /** Picked up: lifts and grows with a spring while it wiggles; dropped: springs back with a settle. */
+        fun setMoving(moving: Boolean, animate: Boolean = true) {
             if (moving == (wiggle != null)) return
             wiggle?.cancel()
             wiggle = null
@@ -195,6 +213,7 @@ class HomeAdapter(
                     start()
                 }
             }
+            if (animate) animateFocus(itemView.isFocused)
         }
     }
 
@@ -203,5 +222,6 @@ class HomeAdapter(
         const val TYPE_TILE = 1
         const val FOCUS_SCALE = 1.18f
         const val LABEL_MS = 150L
+        const val GRAB_SCALE = 1.07f
     }
 }

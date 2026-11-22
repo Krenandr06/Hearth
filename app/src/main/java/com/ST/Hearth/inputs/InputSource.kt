@@ -2,6 +2,7 @@ package com.ST.Hearth.inputs
 
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.app.ActivityOptions
 import android.content.Intent
 import android.media.tv.TvContract
 import android.media.tv.TvInputInfo
@@ -9,6 +10,7 @@ import android.media.tv.TvInputManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.View
 
 /**
  * HDMI inputs from the TV Input Framework (no permission needed), with live connect/disconnect updates.
@@ -58,12 +60,12 @@ class InputSource(private val context: Context, private val onChange: (List<Hdmi
     }
 
     /** Shows [input] full screen in the TV's own TV app. Returns false when nothing on the device can. */
-    fun switchTo(input: HdmiInput): Boolean {
+    fun switchTo(input: HdmiInput, from: View? = null): Boolean {
         if (input.fake) return DevInputs.open(context, input)
         val intent = Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(input.id))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return try {
-            context.startActivity(intent)
+            context.startActivity(intent, from?.let { ActivityOptions.makeScaleUpAnimation(it, 0, 0, it.width, it.height).toBundle() })
             true
         } catch (_: ActivityNotFoundException) {
             false
