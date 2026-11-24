@@ -8,7 +8,8 @@ plugins {
 /**
  * Fails the build if the merged manifest asks for anything beyond Hearth's own (internal) permission.
  * This keeps "local-only, no ad-ware" provable: no INTERNET, no privileged, secure-settings, location,
- * notification-listener or accessibility permissions. The only one allowed is read-only READ_EPG_DATA.
+ * notification-listener or accessibility permissions. The only one allowed is read-only READ_EPG_DATA,
+ * and the only accessibility service is Hearth's own Home-button redirect (HomeRedirectService).
  */
 abstract class VerifyManifestPermissions : DefaultTask() {
     @get:InputFile
@@ -30,8 +31,11 @@ abstract class VerifyManifestPermissions : DefaultTask() {
         if (bad.isNotEmpty()) {
             throw GradleException("Merged manifest requests permissions Hearth must not use: $bad")
         }
-        val boundServices = Regex("android:permission=\"(android\\.permission\\.BIND_(ACCESSIBILITY_SERVICE|NOTIFICATION_LISTENER_SERVICE))\"")
-            .findAll(text).map { it.groupValues[1] }.toList()
+        // The one accessibility service allowed is Hearth's own Home-button redirect (Fire OS).
+        val boundServices = Regex("<service\\b[^>]*>").findAll(text).map { it.value }
+            .filter { Regex("BIND_(ACCESSIBILITY_SERVICE|NOTIFICATION_LISTENER_SERVICE)").containsMatchIn(it) }
+            .filterNot { it.contains("BIND_ACCESSIBILITY_SERVICE") && it.contains("android:name=\"com.ST.Hearth.redirect.HomeRedirectService\"") }
+            .toList()
         if (boundServices.isNotEmpty()) {
             throw GradleException("Merged manifest declares services Hearth must not have: $boundServices")
         }

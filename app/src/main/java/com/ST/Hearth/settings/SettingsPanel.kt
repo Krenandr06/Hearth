@@ -13,6 +13,7 @@ import com.ST.Hearth.R
 import com.ST.Hearth.inputs.LiveTvProbe
 import com.ST.Hearth.model.HomeLayout
 import com.ST.Hearth.model.LayoutStore
+import com.ST.Hearth.redirect.HomeRedirectService
 import com.ST.Hearth.ui.Motion
 
 /**
@@ -89,6 +90,7 @@ class SettingsPanel(
             }
         }
         row(activity.getString(R.string.settings_live_tv)) { runLiveTvCheck() }
+        if (HomeRedirectService.isRelevant(activity)) redirectRow()
         row(activity.getString(R.string.settings_default_launcher)) { changeDefaultLauncher() }
         row(activity.getString(R.string.settings_reset)) { confirmReset() }
         header(activity.getString(R.string.settings_hidden))
@@ -142,6 +144,31 @@ class SettingsPanel(
             }
         }
         Toast.makeText(activity, R.string.settings_tv_failed, Toast.LENGTH_SHORT).show()
+    }
+
+    /** Fire OS only: the Home-button redirect. Set up opens Accessibility; once enabled it toggles On/Off. */
+    private fun redirectRow() {
+        fun label() = activity.getString(
+            when {
+                !HomeRedirectService.isServiceEnabled(activity) -> R.string.settings_redirect_setup
+                HomeRedirectService.isOn(activity) -> R.string.settings_redirect_on
+                else -> R.string.settings_redirect_off
+            },
+        )
+        row(label()) { v ->
+            if (!HomeRedirectService.isServiceEnabled(activity)) {
+                HomeRedirectService.setOn(activity, true)
+                try {
+                    activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    Toast.makeText(activity, R.string.settings_redirect_how, Toast.LENGTH_LONG).show()
+                } catch (_: Exception) {
+                    Toast.makeText(activity, R.string.settings_tv_failed, Toast.LENGTH_SHORT).show()
+                }
+            } else {
+                HomeRedirectService.setOn(activity, !HomeRedirectService.isOn(activity))
+                (v as TextView).text = label()
+            }
+        }
     }
 
     private fun confirmReset() {

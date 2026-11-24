@@ -2,7 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Hearth is local-only: no INTERNET; READ_EPG_DATA is the only permission. ./gradlew check enforces this. -->
+    <!-- Hearth is local-only: no INTERNET; READ_EPG_DATA is the only permission, and HomeRedirectService the
+         only accessibility service. ./gradlew check enforces this. -->
 
     <!-- Read-only channel listing for the settings page's Live TV check (install-time on Android 9, no prompt). -->
     <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" />
@@ -24,6 +25,8 @@
 
     <!-- Package visibility for listing launchable apps (no QUERY_ALL_PACKAGES needed). -->
     <queries>
+        <!-- Fire OS stock launcher: shows the Home-button redirect row in settings. -->
+        <package android:name="com.amazon.tv.launcher" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
@@ -65,6 +68,21 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Home button opens Hearth on Fire OS, which won't let another app be the default launcher.
+             Bound by the system only; the user turns it on in the TV's accessibility settings. -->
+        <service
+            android:name=".redirect.HomeRedirectService"
+            android:exported="false"
+            android:label="@string/redirect_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/home_redirect" />
+        </service>
     </application>
 
 </manifest>
