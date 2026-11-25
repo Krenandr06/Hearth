@@ -305,13 +305,23 @@ class MainActivity : Activity() {
 
     private fun reload(queryApps: Boolean) {
         if (queryApps) installed = source.load()
-        val saved = store.load()
+        var saved = store.load()
+        // Apps that start hidden (Stor's TV app) are hidden the first time they show up, then left to the viewer.
+        val applied = store.defaultsApplied()
+        val (withDefaults, nowApplied) = HomeLayout.hideDefaults(installed, saved, applied)
+        saved = withDefaults
+        // A saved layout takes the change now; a first-run one is frozen just below, with it.
+        if (nowApplied != applied && saved.initialized) {
+            store.save(saved)
+            store.saveDefaultsApplied(nowApplied)
+        }
         lastSaved = saved
         arranged = HomeLayout.arrange(installed, saved)
         // Freeze the first-run (or just-reset) layout, so apps installed later go to the end of the grid.
         if (!saved.initialized && installed.isNotEmpty()) {
             val snapshot = HomeLayout.snapshot(arranged)
             store.save(snapshot)
+            store.saveDefaultsApplied(nowApplied)
             lastSaved = snapshot
         }
         rebuildPolicy()

@@ -42,4 +42,15 @@ class LayoutStoreTest {
         store.reset()
         assertEquals(SavedLayout.EMPTY, store.load())
     }
+
+    @Test
+    fun defaultsAppliedSurviveSavesAndResetClearsThem() {
+        val kv = MapKv()
+        val store = LayoutStore(kv)
+        store.saveDefaultsApplied(setOf("com.Stor.tv"))
+        store.save(SavedLayout(listOf("a"), emptyList(), setOf("com.Stor.tv"), initialized = true))
+        assertEquals(setOf("com.Stor.tv"), store.defaultsApplied())
+        store.reset()
+        assertEquals(emptySet<String>(), store.defaultsApplied())
+    }
 }

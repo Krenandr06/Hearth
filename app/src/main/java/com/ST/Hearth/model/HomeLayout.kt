@@ -38,6 +38,22 @@ object HomeLayout {
         "com.peacocktv.peacockandroid",
     )
 
+    /**
+     * Apps that start hidden: the viewer can show them from Settings, and that choice sticks (they're hidden once,
+     * when first seen; a layout reset hides them again). Stor's TV app is opened from elsewhere, not Home.
+     */
+    val DEFAULT_HIDDEN = setOf("com.Stor.tv")
+
+    /**
+     * [saved] with each default-hidden app hidden the first time it is installed; [applied] are the ones already
+     * handled (and so maybe shown again by the viewer since). Returns the layout and the new applied set.
+     */
+    fun hideDefaults(installed: List<AppEntry>, saved: SavedLayout, applied: Set<String>): Pair<SavedLayout, Set<String>> {
+        val fresh = installed.map { it.pkg }.filter { it in DEFAULT_HIDDEN && it !in applied }
+        if (fresh.isEmpty()) return saved to applied
+        return saved.copy(top = saved.top - fresh.toSet(), order = saved.order - fresh.toSet(), hidden = saved.hidden + fresh) to (applied + fresh)
+    }
+
     fun arrange(installed: List<AppEntry>, saved: SavedLayout): Arranged {
         val sorted = installed.distinctBy { it.pkg }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
         val byPkg = sorted.associateBy { it.pkg }

@@ -30,7 +30,16 @@ class LayoutStore(private val kv: KeyValue) {
         )
     }
 
-    fun reset() = save(SavedLayout.EMPTY)
+    /** A reset also forgets which default-hidden apps were handled, so they start hidden again. */
+    fun reset() {
+        save(SavedLayout.EMPTY)
+        kv.put(mapOf(KEY_DEFAULTS to null))
+    }
+
+    /** The default-hidden apps already hidden once ([HomeLayout.hideDefaults]); kept apart from the layout. */
+    fun defaultsApplied(): Set<String> = list(KEY_DEFAULTS).toSet()
+
+    fun saveDefaultsApplied(pkgs: Set<String>) = kv.put(mapOf(KEY_DEFAULTS to pkgs.sorted().joinToString("\n")))
 
     private fun list(key: String): List<String> = kv.get(key).orEmpty().split('\n').filter { it.isNotBlank() }
 
@@ -39,5 +48,6 @@ class LayoutStore(private val kv: KeyValue) {
         const val KEY_ORDER = "order"
         const val KEY_HIDDEN = "hidden"
         const val KEY_INIT = "initialized"
+        const val KEY_DEFAULTS = "defaults_hidden"
     }
 }

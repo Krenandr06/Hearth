@@ -156,4 +156,25 @@ class HomeLayoutTest {
         assertEquals(pkgs(viaArranged.grid), pkgs(viaSaved.grid))
         assertEquals(crackle, viaSaved.grid.last())
     }
+
+    @Test
+    fun storIsHiddenOnceThenLeftToTheViewer() {
+        val stor = app("com.Stor.tv", "Stor")
+        val apps = installed + stor
+        val saved = HomeLayout.snapshot(HomeLayout.arrange(installed, SavedLayout.EMPTY))
+
+        val (hidden, applied) = HomeLayout.hideDefaults(apps, saved, emptySet())
+        assertEquals(setOf(stor.pkg), applied)
+        val a = HomeLayout.arrange(apps, hidden)
+        assertEquals(listOf(stor), a.hidden)
+        assertFalse(stor in a.grid)
+
+        // Shown again from Settings: it stays shown, because it was already handled.
+        val shown = HomeLayout.unhide(a, stor.pkg)
+        val (again, _) = HomeLayout.hideDefaults(apps, shown, applied)
+        assertTrue(stor in HomeLayout.arrange(apps, again).grid)
+
+        // Not installed yet: nothing is marked, so it's hidden when it does arrive.
+        assertEquals(emptySet<String>(), HomeLayout.hideDefaults(installed, saved, emptySet()).second)
+    }
 }
