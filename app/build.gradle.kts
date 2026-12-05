@@ -86,8 +86,8 @@ android {
         minSdk = 28
         // 35 keeps Back delivered as a key event (no predictive-back opt-in) on newer emulators.
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.0"
+        versionCode = 3
+        versionName = "2.1"
     }
 
     buildTypes {
