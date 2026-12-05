@@ -221,6 +221,7 @@ class MainActivity : Activity() {
         wake()
         // Only rebuild when something changed (the package watcher or the settings page). Re-querying apps and
         // rebinding every tile on each return from an app made the return animation stutter.
+        settings.refresh() // back from the TV's Accessibility settings: show the current Apps/Home button states
         val saved = store.load()
         if (appsDirty || saved != lastSaved || !loadedOnce) {
             appsDirty = false

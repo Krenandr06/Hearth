@@ -27,6 +27,13 @@
     <queries>
         <!-- Fire OS stock launcher: shows the Home-button redirect row in settings. -->
         <package android:name="com.amazon.tv.launcher" />
+        <!-- The TV's Accessibility page, to turn on Hearth's remote-buttons service from settings. -->
+        <intent>
+            <action android:name="com.amazon.device.settings.action.ACCESSIBILITY" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.ACCESSIBILITY_SETTINGS" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LEANBACK_LAUNCHER" />

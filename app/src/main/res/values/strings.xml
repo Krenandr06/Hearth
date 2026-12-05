@@ -38,7 +38,7 @@
     <string name="settings_redirect_off">Home button opens Hearth: Off</string>
     <string name="settings_redirect_setup">Home button opens Hearth: Set up</string>
     <string name="settings_redirect_how">Turn on \"Hearth remote buttons\" in Accessibility, then press Back.</string>
-    <string name="settings_apps_key_on">Apps button opens Hearth: On</string>
-    <string name="settings_apps_key_off">Apps button opens Hearth: Off</string>
-    <string name="settings_apps_key_setup">Apps button opens Hearth: Set up</string>
+    <string name="settings_redirect_how_tv">Go to Device Preferences, then Accessibility, turn on \"Hearth remote buttons\", then press Back.</string>
+    <string name="settings_apps_key_on">Enable Apps Button: Active</string>
+    <string name="settings_apps_key_off">Enable Apps Button: Inactive</string>
 </resources>

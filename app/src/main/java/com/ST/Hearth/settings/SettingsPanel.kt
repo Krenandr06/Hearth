@@ -159,12 +159,7 @@ class SettingsPanel(
         row(label()) { v ->
             if (!HomeRedirectService.isServiceEnabled(activity)) {
                 HomeRedirectService.setOn(activity, true)
-                try {
-                    activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                    Toast.makeText(activity, R.string.settings_redirect_how, Toast.LENGTH_LONG).show()
-                } catch (_: Exception) {
-                    Toast.makeText(activity, R.string.settings_tv_failed, Toast.LENGTH_SHORT).show()
-                }
+                openAccessibilitySettings()
             } else {
                 HomeRedirectService.setOn(activity, !HomeRedirectService.isOn(activity))
                 (v as TextView).text = label()
@@ -172,29 +167,56 @@ class SettingsPanel(
         }
     }
 
-    /** The Apps button opens Hearth (optional, off by default). Set up opens Accessibility; then On/Off. */
+    /**
+     * The Apps button opens Hearth (optional, off by default). Active only once the service is on in the TV's
+     * Accessibility settings and the option is on; Inactive opens Accessibility if the service is still off.
+     */
     private fun appsKeyRow() {
-        fun label() = activity.getString(
-            when {
-                !HomeRedirectService.isServiceEnabled(activity) -> R.string.settings_apps_key_setup
-                HomeRedirectService.isAppsKeyOn(activity) -> R.string.settings_apps_key_on
-                else -> R.string.settings_apps_key_off
-            },
-        )
+        fun active() = HomeRedirectService.isServiceEnabled(activity) && HomeRedirectService.isAppsKeyOn(activity)
+        fun label() = activity.getString(if (active()) R.string.settings_apps_key_on else R.string.settings_apps_key_off)
         row(label()) { v ->
-            if (!HomeRedirectService.isServiceEnabled(activity)) {
-                HomeRedirectService.setAppsKeyOn(activity, true)
-                try {
-                    activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                    Toast.makeText(activity, R.string.settings_redirect_how, Toast.LENGTH_LONG).show()
-                } catch (_: Exception) {
-                    Toast.makeText(activity, R.string.settings_tv_failed, Toast.LENGTH_SHORT).show()
+            when {
+                active() -> HomeRedirectService.setAppsKeyOn(activity, false)
+                HomeRedirectService.isServiceEnabled(activity) -> HomeRedirectService.setAppsKeyOn(activity, true)
+                else -> {
+                    HomeRedirectService.setAppsKeyOn(activity, true)
+                    openAccessibilitySettings()
                 }
-            } else {
-                HomeRedirectService.setAppsKeyOn(activity, !HomeRedirectService.isAppsKeyOn(activity))
-                (v as TextView).text = label()
             }
+            (v as TextView).text = label()
         }
+    }
+
+    /**
+     * Opens the TV's Accessibility page so the viewer can turn on "Hearth remote buttons". Fire OS has its own
+     * action for it, and both Fire OS and Android TV answer the standard action with a placeholder screen. Sony's
+     * Accessibility page has no link of its own, so there the TV's Settings open with directions.
+     */
+    private fun openAccessibilitySettings() {
+        val pm = activity.packageManager
+        fun real(intent: Intent): Boolean {
+            val info = pm.resolveActivity(intent, 0)?.activityInfo ?: return false
+            return info.packageName !in PLACEHOLDER_PACKAGES && !info.name.contains("Dummy") && !info.name.contains("Stub")
+        }
+        val direct = listOf(Intent(AMAZON_ACCESSIBILITY), Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)).firstOrNull(::real)
+        try {
+            if (direct != null) {
+                activity.startActivity(direct)
+                Toast.makeText(activity, R.string.settings_redirect_how, Toast.LENGTH_LONG).show()
+            } else {
+                activity.startActivity(Intent(Settings.ACTION_SETTINGS))
+                Toast.makeText(activity, R.string.settings_redirect_how_tv, Toast.LENGTH_LONG).show()
+            }
+        } catch (_: Exception) {
+            Toast.makeText(activity, R.string.settings_tv_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** Back from the TV's Settings: redraw the rows so the redirect and Apps-button states are current. */
+    fun refresh() {
+        if (!isOpen) return
+        val focused = focusableRows().indexOfFirst { it.isFocused }
+        build(focusIndex = focused.coerceAtLeast(0))
     }
 
     private fun confirmReset() {
@@ -242,5 +264,9 @@ class SettingsPanel(
     private companion object {
         const val OPEN_MS = 300L
         const val CLOSE_MS = 240L
+        /** Fire OS's own link to its Accessibility page. */
+        const val AMAZON_ACCESSIBILITY = "com.amazon.device.settings.action.ACCESSIBILITY"
+        /** Google TV's placeholder that answers Settings actions a TV doesn't have. */
+        val PLACEHOLDER_PACKAGES = setOf("com.google.android.tv.frameworkpackagestubs")
     }
 }

@@ -60,7 +60,7 @@ Pressing Home while Hearth is showing SHALL close any open menu or settings page
 - **THEN** Hearth stays on screen with the same tile focused
 
 ### Requirement: Apps button opens Hearth (optional)
-When the viewer has turned on "Apps button opens Hearth" in Hearth's settings and enabled Hearth's accessibility service, pressing the remote's Apps button (KEYCODE_ALL_APPS) SHALL open Hearth as Home does. Hearth SHALL act on no other key, SHALL request key events only while the setting is on, and the setting SHALL be off by default.
+When the viewer has turned on "Enable Apps Button" (shown as Active) in Hearth's settings and enabled Hearth's accessibility service, pressing the remote's Apps button (KEYCODE_ALL_APPS) SHALL open Hearth as Home does. Hearth SHALL act on no other key, SHALL request key events only while the setting is on, and the setting SHALL be off by default.
 
 #### Scenario: Apps from inside an app
 - **WHEN** the setting is on, Netflix is playing and the viewer presses Apps
