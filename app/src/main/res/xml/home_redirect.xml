@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Which window is in front (to know when the stock home screen is showing). No screen content is read. -->
+<!-- Which window is in front (to know when the stock home screen is showing). No screen content is read.
+     canRequestFilterKeyEvents: for the optional Apps-button setting only. Keys are requested at runtime, and only
+     while that setting is on; only the Apps key is acted on. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
+    android:canRequestFilterKeyEvents="true"
     android:canRetrieveWindowContent="false"
     android:description="@string/redirect_description"
     android:notificationTimeout="0" />

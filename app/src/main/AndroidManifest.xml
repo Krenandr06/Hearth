@@ -69,7 +69,8 @@
             </intent-filter>
         </activity>
 
-        <!-- Home button opens Hearth on Fire OS, which won't let another app be the default launcher.
+        <!-- Home button opens Hearth on Fire OS, which won't let another app be the default launcher, and, if turned on
+             in Hearth's settings, the Apps button opens Hearth on any TV.
              Bound by the system only; the user turns it on in the TV's accessibility settings. -->
         <service
             android:name=".redirect.HomeRedirectService"

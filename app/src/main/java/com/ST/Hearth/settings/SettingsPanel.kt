@@ -91,6 +91,7 @@ class SettingsPanel(
         }
         row(activity.getString(R.string.settings_live_tv)) { runLiveTvCheck() }
         if (HomeRedirectService.isRelevant(activity)) redirectRow()
+        appsKeyRow()
         row(activity.getString(R.string.settings_default_launcher)) { changeDefaultLauncher() }
         row(activity.getString(R.string.settings_reset)) { confirmReset() }
         header(activity.getString(R.string.settings_hidden))
@@ -166,6 +167,31 @@ class SettingsPanel(
                 }
             } else {
                 HomeRedirectService.setOn(activity, !HomeRedirectService.isOn(activity))
+                (v as TextView).text = label()
+            }
+        }
+    }
+
+    /** The Apps button opens Hearth (optional, off by default). Set up opens Accessibility; then On/Off. */
+    private fun appsKeyRow() {
+        fun label() = activity.getString(
+            when {
+                !HomeRedirectService.isServiceEnabled(activity) -> R.string.settings_apps_key_setup
+                HomeRedirectService.isAppsKeyOn(activity) -> R.string.settings_apps_key_on
+                else -> R.string.settings_apps_key_off
+            },
+        )
+        row(label()) { v ->
+            if (!HomeRedirectService.isServiceEnabled(activity)) {
+                HomeRedirectService.setAppsKeyOn(activity, true)
+                try {
+                    activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    Toast.makeText(activity, R.string.settings_redirect_how, Toast.LENGTH_LONG).show()
+                } catch (_: Exception) {
+                    Toast.makeText(activity, R.string.settings_tv_failed, Toast.LENGTH_SHORT).show()
+                }
+            } else {
+                HomeRedirectService.setAppsKeyOn(activity, !HomeRedirectService.isAppsKeyOn(activity))
                 (v as TextView).text = label()
             }
         }
